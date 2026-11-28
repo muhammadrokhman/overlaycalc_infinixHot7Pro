@@ -36,6 +36,7 @@ class OverlayService : Service() {
         const val ACTION_STOP = "com.emrobinso.overlaycalc.STOP"
         private const val CHANNEL_ID = "overlaycalc"
         private const val NOTIF_ID = 1
+        private const val SECRET_CODE = "39393939"
 
         @Volatile
         var running = false
@@ -48,6 +49,8 @@ class OverlayService : Service() {
     private var resultView: TextView? = null
     private var builtTheme = -1
     private val handler = Handler(Looper.getMainLooper())
+    private var secretMode = false
+    private var panel: SecretPanel? = null
 
     // state kalkulator (bertahan saat tema diganti)
     private var expr = ""
@@ -82,7 +85,8 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
             )
             lp.gravity = Gravity.TOP or Gravity.START
@@ -110,6 +114,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         running = false
+        panel?.dispose()
+        panel = null
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(prefListener)
         handler.removeCallbacksAndMessages(null)
         try {
@@ -188,11 +194,37 @@ class OverlayService : Service() {
             wm.removeView(old)
         } catch (e: Exception) {
         }
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         buildView()
         try {
             wm.addView(rootView, lp)
         } catch (e: Exception) {
             stopSelf()
+        }
+    }
+
+    // ---------- mode rahasia ----------
+
+    private fun enterSecret() {
+        secretMode = true
+        handler.post { rebuild() }
+    }
+
+    private fun exitSecret() {
+        secretMode = false
+        handler.post { rebuild() }
+    }
+
+    private fun setWindowFocusable(on: Boolean) {
+        val v = rootView ?: return
+        lp.flags = if (on) {
+            lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            wm.updateViewLayout(v, lp)
+        } catch (e: Exception) {
         }
     }
 
@@ -225,16 +257,25 @@ class OverlayService : Service() {
     }
 
     private fun buildView() {
+        panel?.dispose()
+        panel = null
+        exprView = null
+        resultView = null
         val themeId = Prefs.theme(this)
         builtTheme = themeId
         val p = Themes.get(themeId)
         val corner = dp(p.cornerDp).toFloat()
         val m = dp(3)
 
-        val col = LinearLayout(this)
+        val col = OverlayRoot(this)
         col.orientation = LinearLayout.VERTICAL
         col.background = round(p.bg, corner)
         col.setPadding(dp(8), dp(8), dp(8), dp(4))
+        col.onBack = { panel?.handleBack() ?: false }
+        col.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_OUTSIDE) panel?.endSearch()
+            false
+        }
 
         // title bar (drag handle)
         val bar = LinearLayout(this)
@@ -288,6 +329,11 @@ class OverlayService : Service() {
         })
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
+        if (secretMode) {
+            val secret = SecretPanel(this, p, { on -> setWindowFocusable(on) }, { exitSecret() })
+            panel = secret
+            col.addView(secret.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else {
         // display
         val disp = LinearLayout(this)
         disp.orientation = LinearLayout.VERTICAL
@@ -343,6 +389,7 @@ class OverlayService : Service() {
             grid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         col.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
+        }
 
         // handle resize (kanan bawah)
         val foot = LinearLayout(this)
@@ -489,6 +536,13 @@ class OverlayService : Service() {
     }
 
     private fun equalsKey() {
+        if (expr == SECRET_CODE) {
+            expr = ""
+            lastExpr = ""
+            justEvaluated = false
+            enterSecret()
+            return
+        }
         if (expr.isEmpty() || justEvaluated) return
         val body = expr.trimEnd('+', '−', '×', '÷')
         if (body.isEmpty()) return
