@@ -12,8 +12,8 @@ android {
         applicationId = "com.emrobinso.overlaycalc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.0"
+        versionCode = 12
+        versionName = "2.1"
     }
 
     // keystore debug tetap, supaya APK versi baru bisa menimpa versi lama tanpa uninstall
@@ -41,6 +41,13 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+
+    // dokumentasi di folder docs/ ikut dikemas sebagai asset (untuk catatan bawaan mode rahasia)
+    sourceSets {
+        getByName("main") {
+            assets.srcDir("../docs")
+        }
     }
 }
 

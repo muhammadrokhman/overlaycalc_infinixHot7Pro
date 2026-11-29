@@ -26,6 +26,10 @@ class SecretHost(
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density).toInt()
 
+    init {
+        DocsSeed.seed(ctx)
+    }
+
     private val files = FileManagerPanel(ctx, p, setWindowFocusable, requestPermission)
     private val vault = BrankasPanel(ctx, p, setWindowFocusable, requestPermission)
     private val notes = NotesPanel(ctx, p, setWindowFocusable)

@@ -580,6 +580,8 @@ class OverlayService : Service() {
             seg.addView(dots, dlp)
             seg.setOnClickListener {
                 panel?.endInput()
+                // meninggalkan mode Jam: timer otomatis nonaktif
+                if (Prefs.mode(this) == 1) Prefs.setClockRun(this, false, Prefs.clockFps(this))
                 Prefs.setMode(this, (Prefs.mode(this) + 1) % n)
                 handler.post { rebuild() }
             }
@@ -598,16 +600,16 @@ class OverlayService : Service() {
         }
         bar.addView(themeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
-        val closeBtn = barButton("✕", p.barFg)
-        closeBtn.setOnClickListener {
-            if (secretMode) {
+        // tombol ✕ hanya di mode rahasia (kembali ke kalkulator). Menutup aplikasi: tahan bubble
+        // atau tombol "Hentikan kalkulator" di aplikasi utama.
+        if (secretMode) {
+            val closeBtn = barButton("✕", p.barFg)
+            closeBtn.setOnClickListener {
                 panel?.endInput()
                 exitSecret()
-            } else {
-                stopSelf()
             }
+            bar.addView(closeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        bar.addView(closeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
         bar.setOnTouchListener(object : View.OnTouchListener {
             var sx = 0f
