@@ -1,5 +1,7 @@
 package com.emrobinso.overlaycalc
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -16,6 +18,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -219,6 +222,115 @@ class NotesPanel(
         }
     }
 
+    // ---------- salin, tempel, duplikat ----------
+
+    private fun flash(msg: String) {
+        countView.text = msg
+        handler.postDelayed({
+            if (!disposed) updateCount()
+        }, 1500)
+    }
+
+    private fun clipboard(): ClipboardManager =
+        ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    private fun copyText() {
+        val full = editor.text.toString()
+        val s = minOf(editor.selectionStart, editor.selectionEnd)
+        val e = maxOf(editor.selectionStart, editor.selectionEnd)
+        val hasSel = s >= 0 && e > s
+        val txt = if (hasSel) full.substring(s, e) else full
+        if (txt.isEmpty()) {
+            flash("Tidak ada teks")
+            return
+        }
+        clipboard().setPrimaryClip(ClipData.newPlainText("catatan", txt))
+        flash(if (hasSel) "Pilihan disalin" else "Semua teks disalin")
+    }
+
+    private fun pasteText() {
+        if (editing == null) return
+        // clipboard hanya bisa dibaca saat jendela memegang fokus
+        if (!inputActive) beginInput()
+        handler.postDelayed({
+            if (!disposed && editing != null) {
+                val clip = clipboard().primaryClip
+                val txt = if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(ctx).toString()
+                } else {
+                    ""
+                }
+                if (txt.isEmpty()) {
+                    flash("Clipboard kosong")
+                } else {
+                    val s = maxOf(0, minOf(editor.selectionStart, editor.selectionEnd))
+                    val e = maxOf(0, maxOf(editor.selectionStart, editor.selectionEnd))
+                    editor.text.replace(s, e, txt)
+                    flash("Ditempel")
+                }
+            }
+        }, 300)
+    }
+
+    private fun duplicateFile(src: File): File? {
+        return try {
+            val lines = src.readText().split("\n").toMutableList()
+            val i = lines.indexOfFirst { it.isNotBlank() }
+            if (i >= 0) lines[i] = lines[i] + " (salinan)"
+            var id = System.currentTimeMillis()
+            var f = File(dir, "$id.txt")
+            while (f.exists()) {
+                id++
+                f = File(dir, "$id.txt")
+            }
+            f.writeText(lines.joinToString("\n"))
+            f
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun duplicateCurrent() {
+        val f = editing ?: return
+        saveCurrent()
+        if (!f.exists()) {
+            flash("Catatan kosong")
+            return
+        }
+        flash(if (duplicateFile(f) != null) "Digandakan" else "Gagal menggandakan")
+    }
+
+    private fun showActions(n: NoteItem) {
+        hideBar()
+        barHost.visibility = View.VISIBLE
+        val tv = TextView(ctx)
+        tv.text = "\"${n.title}\""
+        tv.setTextColor(p.display)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        tv.maxLines = 1
+        tv.ellipsize = TextUtils.TruncateAt.END
+        barHost.addView(tv)
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(chip("Salin", false) {
+            val t = try {
+                n.file.readText()
+            } catch (e: Exception) {
+                ""
+            }
+            if (t.isNotEmpty()) clipboard().setPrimaryClip(ClipData.newPlainText("catatan", t))
+            hideBar()
+        }, chipLp())
+        row.addView(chip("⧉ Duplikat", false) {
+            duplicateFile(n.file)
+            hideBar()
+            reload()
+        }, chipLp())
+        row.addView(chip("Hapus", false) { askDeleteItem(n) }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        barHost.addView(row)
+    }
+
     private fun updateCount() {
         countView.text = "${editor.text.length} karakter"
     }
@@ -316,7 +428,7 @@ class NotesPanel(
             if (pos in items.indices) openEditor(items[pos].file)
         }
         list.setOnItemLongClickListener { _, _, pos, _ ->
-            if (pos in items.indices) askDeleteItem(items[pos])
+            if (pos in items.indices) showActions(items[pos])
             true
         }
         listPane.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -334,6 +446,17 @@ class NotesPanel(
         eh.addView(countView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         eh.addView(chip("Hapus", false) { askDeleteCurrent() }, chipLp())
         editPane.addView(eh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+
+        val tools = LinearLayout(ctx)
+        tools.orientation = LinearLayout.HORIZONTAL
+        tools.addView(chip("Salin", false) { copyText() }, chipLp())
+        tools.addView(chip("Tempel", false) { pasteText() }, chipLp())
+        tools.addView(chip("Pilih semua", false) { editor.selectAll() }, chipLp())
+        tools.addView(chip("⧉ Duplikat", false) { duplicateCurrent() }, chipLp())
+        val toolsScroll = HorizontalScrollView(ctx)
+        toolsScroll.isHorizontalScrollBarEnabled = false
+        toolsScroll.addView(tools, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        editPane.addView(toolsScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         editor.hint = "Tulis catatan…"
         editor.setHintTextColor(p.displaySub)

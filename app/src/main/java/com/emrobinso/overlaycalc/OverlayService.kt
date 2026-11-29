@@ -302,7 +302,7 @@ class OverlayService : Service() {
 
         val themeBtn = barButton("◐", p.barFg)
         themeBtn.setOnClickListener {
-            Prefs.setTheme(this, if (Prefs.theme(this) == Prefs.PASTEL) Prefs.MODERN else Prefs.PASTEL)
+            Prefs.setTheme(this, (Prefs.theme(this) + 1) % Themes.COUNT)
         }
         bar.addView(themeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 

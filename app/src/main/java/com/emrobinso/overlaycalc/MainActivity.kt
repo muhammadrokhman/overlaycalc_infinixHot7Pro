@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -32,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -71,7 +73,7 @@ class MainActivity : ComponentActivity() {
 fun App(tick: Int) {
     val ctx = LocalContext.current
 
-    var pastel by remember { mutableStateOf(Prefs.theme(ctx) == Prefs.PASTEL) }
+    var theme by remember { mutableIntStateOf(Prefs.theme(ctx)) }
     var w by remember { mutableIntStateOf(Prefs.widthPct(ctx)) }
     var h by remember { mutableIntStateOf(Prefs.heightPct(ctx)) }
     var running by remember { mutableStateOf(OverlayService.running) }
@@ -82,12 +84,12 @@ fun App(tick: Int) {
         canDraw = Settings.canDrawOverlays(ctx)
         w = Prefs.widthPct(ctx)
         h = Prefs.heightPct(ctx)
-        pastel = Prefs.theme(ctx) == Prefs.PASTEL
+        theme = Prefs.theme(ctx)
     }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    val pal = Themes.get(if (pastel) Prefs.PASTEL else Prefs.MODERN)
+    val pal = Themes.get(theme)
     val bg = Color(pal.bg)
     val fg = Color(pal.digitFg)
     val accent = Color(pal.opBg)
@@ -188,22 +190,45 @@ fun App(tick: Int) {
                     Prefs.setSize(ctx, w, h)
                 }) { Text("Reset ukuran (${Prefs.DEF_W}% × ${Prefs.DEF_H}%)") }
 
+                Text("Tema: ${Themes.labels[theme]}", fontWeight = FontWeight.SemiBold)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0x22808080), RoundedCornerShape(16.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Column {
-                        Text("Tema Pastel Maroon", fontWeight = FontWeight.SemiBold)
-                        Text(if (pastel) "Aktif (saturasi 500%)" else "Nonaktif, memakai tema Modern", fontSize = 12.sp)
-                    }
-                    Switch(
-                        checked = pastel,
-                        onCheckedChange = {
-                            pastel = it
-                            Prefs.setTheme(ctx, if (it) Prefs.PASTEL else Prefs.MODERN)
+                    for (i in 0 until Themes.COUNT) {
+                        val sel = i == theme
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (sel) accent else Color(0x00000000),
+                                    RoundedCornerShape(13.dp)
+                                )
+                                .clickable {
+                                    theme = i
+                                    Prefs.setTheme(ctx, i)
+                                }
+                                .padding(vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .background(Color(Themes.get(i).opBg), CircleShape)
+                            )
+                            Text(
+                                Themes.names[i],
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                color = if (sel) onAccent else fg,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal
+                            )
                         }
-                    )
+                    }
                 }
             }
         }

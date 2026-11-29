@@ -63,7 +63,7 @@ class SecretHost(
 
     private fun select(i: Int) {
         if (i == active) return
-        if (active == 0) files.endInput() else notes.onHide()
+        if (active == 0) files.onHide() else notes.onHide()
         tabs[active].content.visibility = View.GONE
         active = i
         tabs[active].content.visibility = View.VISIBLE

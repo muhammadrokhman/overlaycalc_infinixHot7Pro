@@ -14,6 +14,7 @@ object Prefs {
     const val K_THEME = "theme"
     const val K_FM_SORT = "fm_sort"
     const val K_FM_HIDDEN = "fm_hidden"
+    const val K_FAVS = "fm_favs"
 
     const val MODERN = 0
     const val PASTEL = 1
@@ -24,7 +25,7 @@ object Prefs {
 
     fun widthPct(c: Context): Int = sp(c).getInt(K_W, DEF_W).coerceIn(MIN_PCT, MAX_PCT)
     fun heightPct(c: Context): Int = sp(c).getInt(K_H, DEF_H).coerceIn(MIN_PCT, MAX_PCT)
-    fun theme(c: Context): Int = sp(c).getInt(K_THEME, MODERN)
+    fun theme(c: Context): Int = sp(c).getInt(K_THEME, MODERN).coerceIn(0, Themes.COUNT - 1)
 
     fun setWidth(c: Context, v: Int) {
         sp(c).edit().putInt(K_W, v.coerceIn(MIN_PCT, MAX_PCT)).apply()
@@ -47,6 +48,15 @@ object Prefs {
 
     fun fmSort(c: Context): Int = sp(c).getInt(K_FM_SORT, 0).coerceIn(0, 7)
     fun fmShowHidden(c: Context): Boolean = sp(c).getBoolean(K_FM_HIDDEN, false)
+
+    fun favorites(c: Context): List<String> {
+        val s = sp(c).getString(K_FAVS, "") ?: ""
+        return s.split("\n").filter { it.isNotEmpty() }
+    }
+
+    fun setFavorites(c: Context, list: List<String>) {
+        sp(c).edit().putString(K_FAVS, list.joinToString("\n")).apply()
+    }
 
     fun setFmSort(c: Context, v: Int) {
         sp(c).edit().putInt(K_FM_SORT, v.coerceIn(0, 7)).apply()

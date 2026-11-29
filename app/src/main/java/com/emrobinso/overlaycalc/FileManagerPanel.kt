@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -41,7 +42,9 @@ class FmNode(
     val size: Long,
     val mtime: Long,
     val title: String? = null,
-    val isRoot: Boolean = false
+    val isRoot: Boolean = false,
+    val rootKey: String = "",
+    val isFav: Boolean = false
 ) {
     var expanded = false
     var children: MutableList<FmNode>? = null
@@ -94,6 +97,8 @@ class FileManagerPanel(
     private val list = ListView(ctx)
     private val status = TextView(ctx)
     private val adapter = RowAdapter()
+    private val viewer = FileViewer(ctx, p, { hideViewer() }, { f -> openFile(f) })
+    private var treeRoot: View? = null
 
     val view: View = build()
 
@@ -111,6 +116,7 @@ class FileManagerPanel(
 
     fun dispose() {
         disposed = true
+        viewer.dispose()
         handler.removeCallbacksAndMessages(null)
         if (inputActive) {
             inputActive = false
@@ -123,6 +129,10 @@ class FileManagerPanel(
     }
 
     fun handleBack(): Boolean {
+        if (viewer.view.visibility == View.VISIBLE) {
+            hideViewer()
+            return true
+        }
         if (inputActive) {
             hideBar()
             return true
@@ -171,7 +181,8 @@ class FileManagerPanel(
         }
     }
 
-    private fun mkRoot(f: File, title: String): FmNode = FmNode(f, 0, true, 0L, 0L, title, true)
+    private fun mkRoot(f: File, title: String): FmNode =
+        FmNode(f, 0, true, 0L, 0L, title, true, "root:" + f.absolutePath)
 
     private fun buildRoots() {
         val out = ArrayList<FmNode>()
@@ -189,6 +200,12 @@ class FileManagerPanel(
                 }
             }
         } catch (e: Exception) {
+        }
+        for (path in Prefs.favorites(ctx)) {
+            val f = File(path)
+            if (f.isDirectory) {
+                out.add(FmNode(f, 0, true, 0L, 0L, f.name.ifEmpty { path }, true, "fav:" + path, true))
+            }
         }
         roots = out
     }
@@ -225,17 +242,19 @@ class FileManagerPanel(
         if (arr == null) return out
         for (f in arr) {
             val d = f.isDirectory
-            out.add(FmNode(f, node.depth + 1, d, if (d) 0L else f.length(), f.lastModified()))
+            out.add(FmNode(f, node.depth + 1, d, if (d) 0L else f.length(), f.lastModified(), null, false, node.rootKey))
         }
         out.sortWith(comparator())
         return out
     }
 
+    private fun expKey(n: FmNode): String = n.rootKey + "|" + n.file.absolutePath
+
     private fun collectExpanded(nodes: List<FmNode>?, out: HashSet<String>) {
         if (nodes == null) return
         for (n in nodes) {
             if (n.expanded) {
-                out.add(n.file.absolutePath)
+                out.add(expKey(n))
                 collectExpanded(n.children, out)
             }
         }
@@ -245,7 +264,7 @@ class FileManagerPanel(
         val ch = loadChildren(node)
         node.children = ch
         for (c in ch) {
-            if (c.isDir && c.file.absolutePath in exp) {
+            if (c.isDir && expKey(c) in exp) {
                 c.expanded = true
                 reloadFrom(c, exp)
             }
@@ -257,7 +276,7 @@ class FileManagerPanel(
         collectExpanded(roots, exp)
         buildRoots()
         for (r in roots) {
-            if (r.file.absolutePath in exp) {
+            if (expKey(r) in exp) {
                 r.expanded = true
                 reloadFrom(r, exp)
             }
@@ -322,12 +341,15 @@ class FileManagerPanel(
         } else {
             currentDir = n.file.parentFile
             rebuildVisible()
-            openFile(n.file)
+            showViewer(n.file)
         }
     }
 
     private fun onRowLong(n: FmNode) {
-        if (n.isRoot) return
+        if (n.isRoot) {
+            if (n.isFav) askRemoveFavorite(n)
+            return
+        }
         endInput()
         selecting = true
         selected.add(n.file.absolutePath)
@@ -364,6 +386,61 @@ class FileManagerPanel(
             ctx.startActivity(i)
         } catch (e: Exception) {
             setStatus("Tidak ada aplikasi untuk membuka ${f.name}")
+        }
+    }
+
+    // ---------- viewer & favorit ----------
+
+    /** Dipanggil saat tab File ditinggalkan. */
+    fun onHide() {
+        endInput()
+        viewer.pause()
+    }
+
+    private fun showViewer(f: File) {
+        treeRoot?.visibility = View.GONE
+        viewer.view.visibility = View.VISIBLE
+        viewer.open(f)
+    }
+
+    private fun hideViewer() {
+        viewer.stopAll()
+        viewer.view.visibility = View.GONE
+        treeRoot?.visibility = View.VISIBLE
+    }
+
+    private fun favLabel(): String {
+        val favs = Prefs.favorites(ctx)
+        val dirs = selected.filter { File(it).isDirectory }
+        return if (dirs.isNotEmpty() && dirs.all { it in favs }) "★ Lepas" else "★ Favorit"
+    }
+
+    private fun toggleFavorites() {
+        val dirs = selected.filter { File(it).isDirectory }
+        if (dirs.isEmpty()) return
+        val favs = Prefs.favorites(ctx).toMutableList()
+        val allFav = dirs.all { it in favs }
+        if (allFav) {
+            favs.removeAll(dirs.toSet())
+        } else {
+            for (d in dirs) {
+                if (d !in favs) favs.add(d)
+            }
+        }
+        Prefs.setFavorites(ctx, favs)
+        selecting = false
+        selected.clear()
+        refreshAll()
+        setStatus(if (allFav) "Dihapus dari favorit" else "Ditambahkan ke favorit (muncul di deretan akar)")
+    }
+
+    private fun askRemoveFavorite(n: FmNode) {
+        showConfirm("Hapus favorit \"${n.name}\"?", "Hapus") {
+            val favs = Prefs.favorites(ctx).toMutableList()
+            favs.remove(n.file.absolutePath)
+            Prefs.setFavorites(ctx, favs)
+            refreshAll()
+            setStatus("Dihapus dari favorit")
         }
     }
 
@@ -698,6 +775,7 @@ class FileManagerPanel(
             add("Hapus") { askDelete() }
             if (selected.size == 1) add("Nama") { askRename() }
             add("→ Brankas") { copyToVault() }
+            if (selected.any { File(it).isDirectory }) add(favLabel()) { toggleFavorites() }
             add("Info") { showInfoSelected() }
             add("Semua") { selectAll() }
             add("Batal") { clearSelection() }
@@ -760,12 +838,18 @@ class FileManagerPanel(
         status.ellipsize = TextUtils.TruncateAt.END
         root.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        return root
+        treeRoot = root
+        val frame = FrameLayout(ctx)
+        frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        viewer.view.visibility = View.GONE
+        frame.addView(viewer.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        return frame
     }
 
     // ---------- baris pohon ----------
 
     private fun glyph(n: FmNode): String {
+        if (n.isFav) return "⭐"
         if (n.isDir) return "📁"
         return when (n.file.extension.lowercase()) {
             "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic" -> "🖼"
