@@ -50,7 +50,7 @@ class OverlayService : Service() {
     private var builtTheme = -1
     private val handler = Handler(Looper.getMainLooper())
     private var secretMode = false
-    private var panel: FileManagerPanel? = null
+    private var panel: SecretHost? = null
 
     // state kalkulator (bertahan saat tema diganti)
     private var expr = ""
@@ -339,7 +339,7 @@ class OverlayService : Service() {
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         if (secretMode) {
-            val secret = FileManagerPanel(this, p, { on -> setWindowFocusable(on) }, { exitSecret() }, { openPermission() })
+            val secret = SecretHost(this, p, { on -> setWindowFocusable(on) }, { exitSecret() }, { openPermission() })
             panel = secret
             col.addView(secret.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else {

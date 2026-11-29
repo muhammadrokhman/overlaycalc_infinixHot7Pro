@@ -57,7 +57,6 @@ class FileManagerPanel(
     private val ctx: Context,
     private val p: Palette,
     private val setWindowFocusable: (Boolean) -> Unit,
-    private val onExit: () -> Unit,
     private val requestPermission: () -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -716,22 +715,14 @@ class FileManagerPanel(
         val root = LinearLayout(ctx)
         root.orientation = LinearLayout.VERTICAL
 
-        // baris atas: path + keluar
-        val top = LinearLayout(ctx)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
+        // baris atas: path
+        pathView.gravity = Gravity.CENTER_VERTICAL
         pathView.setTextColor(p.displaySub)
         pathView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         pathView.maxLines = 1
         pathView.ellipsize = TextUtils.TruncateAt.START
         pathView.setPadding(dp(4), 0, dp(4), 0)
-        top.addView(pathView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val exit = chip("✕ Keluar", false) {
-            endInput()
-            onExit()
-        }
-        top.addView(exit, chipLp())
-        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(pathView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
 
         // toolbar (geser horizontal)
         val scroll = HorizontalScrollView(ctx)
