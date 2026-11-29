@@ -1,5 +1,14 @@
 package com.emrobinso.overlaycalc
 
+import android.Manifest
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -12,6 +21,57 @@ class Cancelled : Exception("Dibatalkan")
 class Stats(var bytes: Long = 0L, var files: Int = 0, var dirs: Int = 0)
 
 object FileOps {
+
+    fun hasStorageAccess(ctx: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+                ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun mimeOf(f: File): String =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
+
+    fun openExternal(ctx: Context, f: File): Boolean {
+        return try {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(uri, mimeOf(f))
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Bagikan file ke aplikasi lain lewat menu share sistem. */
+    fun shareFiles(ctx: Context, files: List<File>): Boolean {
+        if (files.isEmpty()) return false
+        return try {
+            val uris = files.map { FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", it) }
+            val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+            if (uris.size == 1) {
+                send.type = mimeOf(files[0])
+                send.putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                send.type = "*/*"
+                send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            }
+            val clip = ClipData.newRawUri("", uris[0])
+            for (k in 1 until uris.size) clip.addItem(ClipData.Item(uris[k]))
+            send.clipData = clip
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(send, "Bagikan")
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(chooser)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     fun formatSize(b: Long): String {
         if (b < 1024) return "$b B"

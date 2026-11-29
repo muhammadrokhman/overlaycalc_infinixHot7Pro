@@ -10,6 +10,7 @@ import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -19,6 +20,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
@@ -26,7 +29,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -34,6 +39,7 @@ class OverlayService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.emrobinso.overlaycalc.STOP"
+        const val ACTION_SHOW = "com.emrobinso.overlaycalc.SHOW"
         private const val CHANNEL_ID = "overlaycalc"
         private const val NOTIF_ID = 1
         private const val SECRET_CODE = "39393939"
@@ -51,6 +57,13 @@ class OverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var secretMode = false
     private var panel: SecretHost? = null
+
+    // bubble
+    private var calcVisible = true
+    private var bubbleView: View? = null
+    private var bubbleLp: WindowManager.LayoutParams? = null
+    private var bubbleX = -1
+    private var bubbleY = -1
 
     // state kalkulator (bertahan saat tema diganti)
     private var expr = ""
@@ -103,6 +116,8 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
+        } else if (intent?.action == ACTION_SHOW) {
+            if (!calcVisible) showCalc()
         }
         return START_NOT_STICKY
     }
@@ -118,8 +133,14 @@ class OverlayService : Service() {
         panel = null
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(prefListener)
         handler.removeCallbacksAndMessages(null)
+        cancelVibration()
         try {
-            rootView?.let { wm.removeView(it) }
+            bubbleView?.let { wm.removeView(it) }
+        } catch (e: Exception) {
+        }
+        bubbleView = null
+        try {
+            if (calcVisible) rootView?.let { wm.removeView(it) }
         } catch (e: Exception) {
         }
         rootView = null
@@ -145,11 +166,20 @@ class OverlayService : Service() {
             Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
             "Tutup", stopPi
         ).build()
+        val showPi = PendingIntent.getService(
+            this, 2, Intent(this, OverlayService::class.java).setAction(ACTION_SHOW),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val showAction = Notification.Action.Builder(
+            Icon.createWithResource(this, android.R.drawable.ic_menu_view),
+            "Tampilkan", showPi
+        ).build()
         val n = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_calc)
             .setContentTitle("Overlay Calc aktif")
             .setContentText("Kalkulator melayang sedang tampil")
             .setContentIntent(openPi)
+            .addAction(showAction)
             .addAction(stopAction)
             .setOngoing(true)
             .build()
@@ -182,24 +212,245 @@ class OverlayService : Service() {
         lp.width = targetW()
         lp.height = targetH()
         clampPos()
+        if (!calcVisible) return
         try {
             wm.updateViewLayout(v, lp)
         } catch (e: Exception) {
         }
+        bubbleLp?.let { clampBubble(it) }
+        updateBubble()
     }
 
     private fun rebuild() {
         val old = rootView ?: return
-        try {
-            wm.removeView(old)
-        } catch (e: Exception) {
+        if (calcVisible) {
+            try {
+                wm.removeView(old)
+            } catch (e: Exception) {
+            }
         }
         lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         buildView()
+        if (calcVisible) {
+            try {
+                wm.addView(rootView, lp)
+            } catch (e: Exception) {
+                stopSelf()
+            }
+        }
+        if (bubbleView != null) rebuildBubble()
+    }
+
+    // ---------- bubble ----------
+
+    private fun minimizeToBubble() {
+        panel?.endInput()
+        hideCalc()
+        showBubble()
+    }
+
+    private fun hideCalc() {
+        if (!calcVisible) return
+        calcVisible = false
         try {
-            wm.addView(rootView, lp)
+            rootView?.let { wm.removeView(it) }
         } catch (e: Exception) {
-            stopSelf()
+        }
+    }
+
+    private fun showCalc() {
+        if (calcVisible) return
+        val v = rootView ?: return
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        clampPos()
+        try {
+            wm.addView(v, lp)
+            calcVisible = true
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun toggleCalc() {
+        if (calcVisible) {
+            panel?.endInput()
+            hideCalc()
+        } else {
+            showCalc()
+        }
+    }
+
+    private fun bubbleSize(): Int = dp(52)
+
+    private fun clampBubble(b: WindowManager.LayoutParams) {
+        b.x = b.x.coerceIn(0, maxOf(0, screenW() - bubbleSize()))
+        b.y = b.y.coerceIn(0, maxOf(0, screenH() - bubbleSize()))
+    }
+
+    private fun updateBubble() {
+        val v = bubbleView ?: return
+        val b = bubbleLp ?: return
+        try {
+            wm.updateViewLayout(v, b)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun rebuildBubble() {
+        try {
+            bubbleView?.let { wm.removeView(it) }
+        } catch (e: Exception) {
+        }
+        bubbleView = null
+        showBubble()
+    }
+
+    private fun closeBubble() {
+        cancelVibration()
+        try {
+            bubbleView?.let { wm.removeView(it) }
+        } catch (e: Exception) {
+        }
+        bubbleView = null
+        if (!calcVisible) stopSelf()
+    }
+
+    private fun cancelVibration() {
+        try {
+            (getSystemService(VIBRATOR_SERVICE) as Vibrator).cancel()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun vibrateLong() {
+        try {
+            val vib = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            vib.vibrate(VibrationEffect.createOneShot(2000, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun showBubble() {
+        if (bubbleView != null) return
+        val p = Themes.get(Prefs.theme(this))
+        val size = bubbleSize()
+        val bg = GradientDrawable()
+        bg.shape = GradientDrawable.OVAL
+        bg.setColor(p.opBg)
+        bg.setStroke(dp(2), p.barBg)
+
+        val iv = ImageView(this)
+        iv.setImageResource(R.drawable.ic_stat_calc)
+        iv.setColorFilter(p.opFg)
+        iv.scaleType = ImageView.ScaleType.FIT_CENTER
+        iv.setPadding(dp(13), dp(13), dp(13), dp(13))
+        iv.background = bg
+        iv.elevation = dp(6).toFloat()
+
+        val b = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        b.gravity = Gravity.TOP or Gravity.START
+        if (bubbleX < 0) {
+            bubbleX = screenW() - size
+            bubbleY = (screenH() * 0.3f).toInt()
+        }
+        b.x = bubbleX
+        b.y = bubbleY
+        clampBubble(b)
+
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val holdMs = 500L
+        val closeMs = 2500L
+        val normal = p.opBg
+        iv.setOnTouchListener(object : View.OnTouchListener {
+            var sx = 0f
+            var sy = 0f
+            var ox = 0
+            var oy = 0
+            var downAt = 0L
+            var moved = false
+            var armed = false
+            val armRun = Runnable {
+                armed = true
+                bg.setColor(Color.RED)
+                vibrateLong()
+            }
+            val closeRun = Runnable { closeBubble() }
+
+            private fun stopTimers() {
+                handler.removeCallbacks(armRun)
+                handler.removeCallbacks(closeRun)
+                if (armed) {
+                    armed = false
+                    cancelVibration()
+                    bg.setColor(normal)
+                }
+            }
+
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        sx = e.rawX
+                        sy = e.rawY
+                        ox = b.x
+                        oy = b.y
+                        downAt = System.currentTimeMillis()
+                        moved = false
+                        armed = false
+                        handler.postDelayed(armRun, holdMs)
+                        handler.postDelayed(closeRun, closeMs)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - sx
+                        val dy = e.rawY - sy
+                        if (!moved && (Math.abs(dx) > slop || Math.abs(dy) > slop)) {
+                            moved = true
+                            stopTimers()
+                        }
+                        if (moved) {
+                            b.x = ox + dx.toInt()
+                            b.y = oy + dy.toInt()
+                            clampBubble(b)
+                            bubbleX = b.x
+                            bubbleY = b.y
+                            try {
+                                wm.updateViewLayout(v, b)
+                            } catch (ex: Exception) {
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val wasArmed = armed
+                        stopTimers()
+                        if (moved) {
+                            b.x = if (b.x + bubbleSize() / 2 < screenW() / 2) 0 else screenW() - bubbleSize()
+                            bubbleX = b.x
+                            bubbleY = b.y
+                            try {
+                                wm.updateViewLayout(v, b)
+                            } catch (ex: Exception) {
+                            }
+                        } else if (!wasArmed && System.currentTimeMillis() - downAt < holdMs) {
+                            toggleCalc()
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> stopTimers()
+                }
+                return true
+            }
+        })
+
+        try {
+            wm.addView(iv, b)
+            bubbleView = iv
+            bubbleLp = b
+        } catch (e: Exception) {
+            if (!calcVisible) showCalc()
         }
     }
 
@@ -299,6 +550,10 @@ class OverlayService : Service() {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+
+        val minBtn = barButton("–", p.barFg)
+        minBtn.setOnClickListener { minimizeToBubble() }
+        bar.addView(minBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
         val themeBtn = barButton("◐", p.barFg)
         themeBtn.setOnClickListener {

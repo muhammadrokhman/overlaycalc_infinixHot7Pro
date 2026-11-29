@@ -28,10 +28,12 @@ class SecretHost(
     private fun dp(v: Int): Int = (v * density).toInt()
 
     private val files = FileManagerPanel(ctx, p, setWindowFocusable, requestPermission)
+    private val vault = BrankasPanel(ctx, p, setWindowFocusable, requestPermission)
     private val notes = NotesPanel(ctx, p, setWindowFocusable)
 
     private val tabs = listOf(
         Tab("📁", "File", files.view),
+        Tab("🔒", "Brankas", vault.view),
         Tab("📝", "Catatan", notes.view)
     )
     private var active = 0
@@ -47,15 +49,21 @@ class SecretHost(
 
     // ---------- delegasi ----------
 
-    fun handleBack(): Boolean = if (active == 0) files.handleBack() else notes.handleBack()
+    fun handleBack(): Boolean = when (active) {
+        0 -> files.handleBack()
+        1 -> vault.handleBack()
+        else -> notes.handleBack()
+    }
 
     fun endInput() {
         files.endInput()
+        vault.endInput()
         notes.endInput()
     }
 
     fun dispose() {
         files.dispose()
+        vault.dispose()
         notes.dispose()
     }
 
@@ -63,10 +71,15 @@ class SecretHost(
 
     private fun select(i: Int) {
         if (i == active) return
-        if (active == 0) files.onHide() else notes.onHide()
+        when (active) {
+            0 -> files.onHide()
+            1 -> vault.onHide()
+            else -> notes.onHide()
+        }
         tabs[active].content.visibility = View.GONE
         active = i
         tabs[active].content.visibility = View.VISIBLE
+        if (active == 1) vault.refresh()
         renderBar()
     }
 
@@ -109,7 +122,7 @@ class SecretHost(
                 cell.addView(lb, llp)
             }
 
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, if (isActive) 2f else 1f)
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, if (isActive) 2.2f else 1f)
             lp.setMargins(dp(2), 0, dp(2), 0)
             bar.addView(cell, lp)
         }

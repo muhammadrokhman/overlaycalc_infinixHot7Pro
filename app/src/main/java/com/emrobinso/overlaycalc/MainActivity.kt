@@ -222,7 +222,7 @@ fun App(tick: Int) {
                             )
                             Text(
                                 Themes.names[i],
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 maxLines = 1,
                                 color = if (sel) onAccent else fg,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal

@@ -21,13 +21,13 @@ class Palette(
 )
 
 object Themes {
-    const val COUNT = 5
+    const val COUNT = 6
 
     /** Label pendek untuk toggle multi-state. */
-    val names = arrayOf("Modern", "Maroon", "Hutan", "Samudra", "Senja")
+    val names = arrayOf("Modern", "Maroon", "Hutan", "Samudra", "Senja", "Gray")
 
     /** Nama lengkap untuk keterangan. */
-    val labels = arrayOf("Modern", "Pastel Maroon", "Hutan", "Samudra", "Senja")
+    val labels = arrayOf("Modern", "Pastel Maroon", "Hutan", "Samudra", "Senja", "Gray")
 
     /** Pengali saturasi tema pastel maroon: 500%. Hasil di-clamp ke 1.0 oleh hsv(). */
     const val PASTEL_SATURATION = 5f
@@ -145,7 +145,29 @@ object Themes {
         )
     }
 
+    /** Gray: abu-abu netral. */
+    val gray: Palette by lazy {
+        Palette(
+            bg = c("#26282C"),
+            display = c("#F2F3F5"),
+            displaySub = c("#9AA0A6"),
+            digitBg = c("#3A3D42"),
+            digitFg = c("#F2F3F5"),
+            funcBg = c("#4A4E54"),
+            funcFg = c("#D0D4D9"),
+            opBg = c("#7A828C"),
+            opFg = c("#FFFFFF"),
+            eqBg = c("#E8EAED"),
+            eqFg = c("#202124"),
+            barBg = c("#1C1D20"),
+            barFg = c("#C4C7CC"),
+            ripple = c("#33FFFFFF"),
+            cornerDp = 20
+        )
+    }
+
     fun get(theme: Int): Palette = when (theme) {
+        5 -> gray
         1 -> pastel
         2 -> hutan
         3 -> samudra

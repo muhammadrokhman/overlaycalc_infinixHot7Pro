@@ -15,6 +15,8 @@ object Prefs {
     const val K_FM_SORT = "fm_sort"
     const val K_FM_HIDDEN = "fm_hidden"
     const val K_FAVS = "fm_favs"
+    const val K_BK_GRID = "bk_grid"
+    const val K_BK_SORT = "bk_sort"
 
     const val MODERN = 0
     const val PASTEL = 1
@@ -56,6 +58,17 @@ object Prefs {
 
     fun setFavorites(c: Context, list: List<String>) {
         sp(c).edit().putString(K_FAVS, list.joinToString("\n")).apply()
+    }
+
+    fun bkGrid(c: Context): Boolean = sp(c).getBoolean(K_BK_GRID, false)
+    fun bkSort(c: Context): Int = sp(c).getInt(K_BK_SORT, 0).coerceIn(0, 6)
+
+    fun setBkGrid(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(K_BK_GRID, v).apply()
+    }
+
+    fun setBkSort(c: Context, v: Int) {
+        sp(c).edit().putInt(K_BK_SORT, v.coerceIn(0, 6)).apply()
     }
 
     fun setFmSort(c: Context, v: Int) {
