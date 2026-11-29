@@ -32,6 +32,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,7 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Tab Brankas: semua file di memori internal aplikasi, dengan atribut aplikasi pengirim.
  * Tampilan daftar/grid, thumbnail, sortir, filter tipe & sumber, cari, pilih ganda,
- * keluarkan/pindah keluar, bagikan, ganti nama, info, hapus, dan penampil bawaan.
+ * tag, koleksi, favorit, folder virtual, duplikat, sampah 7 hari, hapus aman, dan penampil bawaan.
  */
 class BrankasPanel(
     private val ctx: Context,
@@ -63,12 +65,26 @@ class BrankasPanel(
         "txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "rtf", "json", "xml", "html", "htm"
     )
 
+    private class Folder(val key: String, val label: String, val count: Int)
+
+    private val groupLabels = arrayOf("Tanpa", "Sumber", "Bulan", "Koleksi")
+    private val viewLabels = arrayOf("☰ Daftar", "▦ Grid 3", "▦ Grid 5", "▦ Grid 6")
+    private val viewCols = intArrayOf(1, 3, 5, 6)
+
     private var all: List<Vault.Entry> = emptyList()
     private var shown: List<Vault.Entry> = emptyList()
-    private var gridMode = Prefs.bkGrid(ctx)
+    private var rows: List<Any> = emptyList()
+    private var viewMode = Prefs.bkView(ctx)
     private var sortMode = Prefs.bkSort(ctx)
     private var typeFilter = 0
     private var sourceFilter: String? = null
+    private var tagFilter: String? = null
+    private var favOnly = false
+    private var groupBy = 0
+    private var groupValue: String? = null
+    private var dupMode = false
+    private var dupIndex: Map<String, Int> = emptyMap()
+    private var trashMode = false
     private var query = ""
     private val selected = LinkedHashSet<String>()
     private var selecting = false
@@ -98,6 +114,15 @@ class BrankasPanel(
     val view: View = build()
 
     init {
+        Thread {
+            try {
+                VaultTrash.purgeExpired(ctx)
+            } catch (e: Exception) {
+            }
+            handler.post {
+                if (!disposed) refresh()
+            }
+        }.start()
         refresh()
         setStatus("Ketuk: buka · tekan lama: pilih")
     }
@@ -129,16 +154,26 @@ class BrankasPanel(
             hideViewer()
             return true
         }
-        if (inputActive) {
-            hideBar()
-            return true
-        }
-        if (barHost.visibility == View.VISIBLE) {
+        if (inputActive || barHost.visibility == View.VISIBLE) {
             hideBar()
             return true
         }
         if (selecting) {
             clearSelection()
+            return true
+        }
+        if (groupValue != null) {
+            groupValue = null
+            refilter()
+            return true
+        }
+        if (dupMode) {
+            dupMode = false
+            refilter()
+            return true
+        }
+        if (trashMode) {
+            setTrashMode(false)
             return true
         }
         return false
@@ -183,25 +218,86 @@ class BrankasPanel(
         }
     }
 
+    private fun setTrashMode(on: Boolean) {
+        trashMode = on
+        dupMode = false
+        groupValue = null
+        selecting = false
+        selected.clear()
+        sourceFilter = null
+        tagFilter = null
+        refresh()
+    }
+
     fun refresh() {
-        all = Vault.listAll(ctx)
+        all = if (trashMode) {
+            VaultTrash.list(ctx).map {
+                Vault.Entry(
+                    it.file, it.file.name, it.file.length(), it.file.lastModified(),
+                    if (it.label.isEmpty()) Vault.NO_SOURCE else it.label, it.pkg, it.deletedAt,
+                    it.attr?.tags ?: emptyList(), it.attr?.coll ?: "", it.attr?.fav ?: false
+                )
+            }
+        } else {
+            Vault.listAll(ctx)
+        }
         val rels = all.map { it.rel }.toSet()
         selected.retainAll { it in rels }
         if (selected.isEmpty()) selecting = false
         val sf = sourceFilter
         if (sf != null && all.none { it.source == sf }) sourceFilter = null
+        val tf = tagFilter
+        if (tf != null && all.none { tf in it.tags }) tagFilter = null
         refilter()
+    }
+
+    private fun groupKey(e: Vault.Entry): String = when (groupBy) {
+        1 -> e.source
+        2 -> SimpleDateFormat("yyyy-MM", Locale.US).format(Date(e.addedAt))
+        3 -> e.coll
+        else -> ""
+    }
+
+    private fun groupLabel(key: String): String = when (groupBy) {
+        2 -> try {
+            val d = SimpleDateFormat("yyyy-MM", Locale.US).parse(key)
+            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(d!!)
+        } catch (e: Exception) {
+            key
+        }
+        3 -> if (key.isEmpty()) "(Tanpa koleksi)" else key
+        else -> key
     }
 
     private fun refilter() {
         val q = query.trim().lowercase()
         val sf = sourceFilter
+        val tf = tagFilter
+        val gv = groupValue
+
+        // kelompok kembar yang masih punya >= 2 anggota
+        val dupGroups = HashMap<Int, Int>()
+        if (dupMode) {
+            for (e in all) {
+                val g = dupIndex[e.rel] ?: continue
+                dupGroups[g] = (dupGroups[g] ?: 0) + 1
+            }
+        }
+
         var l = all.filter { e ->
             (typeFilter == 0 || typeOf(e.file) == typeFilter) &&
                 (sf == null || e.source == sf) &&
-                (q.isEmpty() || e.file.name.lowercase().contains(q) || e.source.lowercase().contains(q))
+                (tf == null || tf in e.tags) &&
+                (!favOnly || e.fav) &&
+                (q.isEmpty() || e.file.name.lowercase().contains(q) || e.source.lowercase().contains(q) ||
+                    e.tags.any { it.contains(q) } || e.coll.lowercase().contains(q)) &&
+                (!dupMode || ((dupIndex[e.rel] ?: -1) >= 0 && (dupGroups[dupIndex[e.rel] ?: -1] ?: 0) >= 2))
         }
-        l = when (sortMode) {
+        val folderMode = groupBy != 0 && gv == null && !dupMode && !trashMode
+        val base = l
+        if (gv != null && !dupMode && !trashMode) l = l.filter { groupKey(it) == gv }
+
+        val sorted = when (sortMode) {
             0 -> l.sortedByDescending { it.addedAt }
             1 -> l.sortedBy { it.addedAt }
             2 -> l.sortedBy { it.file.name.lowercase() }
@@ -210,21 +306,49 @@ class BrankasPanel(
             5 -> l.sortedBy { it.size }
             else -> l.sortedWith(compareBy<Vault.Entry>({ it.source.lowercase() }, { it.file.name.lowercase() }))
         }
-        shown = l
-        grid.numColumns = if (gridMode) 3 else 1
+        shown = if (dupMode) {
+            sorted.sortedWith(compareBy<Vault.Entry>({ dupIndex[it.rel] ?: 0 }, { it.addedAt }))
+        } else if (trashMode) {
+            sorted
+        } else {
+            // yang disematkan (favorit) tampil di atas
+            sorted.filter { it.fav } + sorted.filter { !it.fav }
+        }
+
+        rows = if (folderMode) {
+            val groups = LinkedHashMap<String, Int>()
+            for (e in base) {
+                val k = groupKey(e)
+                groups[k] = (groups[k] ?: 0) + 1
+            }
+            val fl = groups.map { Folder(it.key, groupLabel(it.key), it.value) }
+            if (groupBy == 2) fl.sortedByDescending { it.key } else fl.sortedBy { it.label.lowercase() }
+        } else {
+            shown
+        }
+
+        grid.numColumns = viewCols[viewMode]
         adapter.notifyDataSetChanged()
 
         var total = 0L
         for (e in all) total += e.size
         val sources = all.map { it.source }.distinct().size
-        val filtered = shown.size != all.size
-        summaryView.text = "${all.size} file · ${FileOps.formatSize(total)} · $sources sumber" +
-            if (filtered) " · ${shown.size} tampil" else ""
-        val empty = shown.isEmpty()
-        emptyText.text = if (all.isEmpty()) {
-            "Brankas kosong.\nBagikan file dari aplikasi lain ke \"Overlay Calc\",\natau salin dari tab File (→ Brankas)."
+        val sb = StringBuilder()
+        if (trashMode) {
+            sb.append("🗑 Sampah: ${all.size} file · ${FileOps.formatSize(total)} · dihapus otomatis setelah ${VaultTrash.KEEP_DAYS} hari")
         } else {
-            "Tidak ada file yang cocok dengan filter."
+            sb.append("${all.size} file · ${FileOps.formatSize(total)} · $sources sumber")
+            if (gv != null) sb.append(" · 📂 ").append(groupLabel(gv))
+            if (dupMode) sb.append(" · kembar: ${shown.size} file")
+            else if (shown.size != all.size && !folderMode) sb.append(" · ${shown.size} tampil")
+        }
+        summaryView.text = sb.toString()
+        val empty = rows.isEmpty()
+        emptyText.text = when {
+            trashMode -> "Sampah kosong."
+            dupMode -> "Tidak ada file kembar."
+            all.isEmpty() -> "Brankas kosong.\nBagikan file dari aplikasi lain ke \"Overlay Calc\",\natau salin dari tab File (→ Brankas)."
+            else -> "Tidak ada file yang cocok dengan filter."
         }
         emptyText.visibility = if (empty) View.VISIBLE else View.GONE
         grid.visibility = if (empty) View.GONE else View.VISIBLE
@@ -243,19 +367,22 @@ class BrankasPanel(
 
     // ---------- aksi ----------
 
-    private fun onItemClick(e: Vault.Entry) {
+    private fun onRowClick(row: Any) {
         endInput()
-        if (selecting) {
-            toggleSelect(e)
-        } else {
-            showViewer(e.file)
+        if (row is Folder) {
+            groupValue = row.key
+            refilter()
+            return
         }
+        val e = row as Vault.Entry
+        if (selecting) toggleSelect(e) else showViewer(e.file)
     }
 
-    private fun onItemLong(e: Vault.Entry) {
+    private fun onRowLong(row: Any) {
         endInput()
+        if (row !is Vault.Entry) return
         selecting = true
-        selected.add(e.rel)
+        selected.add(row.rel)
         refilter()
     }
 
@@ -273,6 +400,7 @@ class BrankasPanel(
 
     private fun selectAll() {
         for (e in shown) selected.add(e.rel)
+        selecting = selected.isNotEmpty()
         refilter()
     }
 
@@ -351,17 +479,63 @@ class BrankasPanel(
         if (!FileOps.shareFiles(ctx, files)) setStatus("Gagal membuka menu bagikan")
     }
 
-    private fun askDelete() {
+    /** Hapus biasa: pindah ke Sampah (7 hari). */
+    private fun trashSelected() {
         val items = selectedEntries()
         if (items.isEmpty()) return
-        showConfirm("Hapus ${items.size} file dari Brankas secara permanen?", "Hapus") {
-            runOp("Menghapus") { _ ->
-                var fail = 0
-                for (e in items) {
-                    if (!FileOps.deleteTree(e.file)) fail++
+        runOp("Memindahkan ke Sampah") { onFile ->
+            var fail = 0
+            for (e in items) {
+                onFile(e.file.name)
+                val ok = VaultTrash.trash(
+                    ctx, e.file, e.rel, e.source, e.pkg, e.addedAt, VaultMeta.Attr(e.tags, e.coll, e.fav)
+                )
+                if (ok) Vault.remove(ctx, listOf(e.rel)) else fail++
+            }
+            if (fail == 0) "${items.size} file ke Sampah (otomatis dihapus ${VaultTrash.KEEP_DAYS} hari)" else "$fail file gagal"
+        }
+    }
+
+    /** Hapus aman: timpa isi dengan data acak lalu hapus permanen. */
+    private fun askShred() {
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        showConfirm("Hapus aman ${items.size} file? Isi ditimpa data acak dan TIDAK bisa dikembalikan.", "Hapus aman") {
+            runOp("Hapus aman") { onFile ->
+                if (trashMode) {
+                    VaultTrash.purge(ctx, items.map { it.rel }, cancel)
+                } else {
+                    for (e in items) {
+                        onFile(e.file.name)
+                        VaultTrash.shred(e.file, cancel)
+                    }
+                    Vault.remove(ctx, items.map { it.rel })
                 }
-                Vault.remove(ctx, items.map { it.rel })
-                if (fail == 0) "${items.size} file dihapus" else "$fail file gagal dihapus"
+                "${items.size} file dihapus aman"
+            }
+        }
+    }
+
+    private fun restoreSelected() {
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        runOp("Memulihkan") { onFile ->
+            var ok = 0
+            for (e in items) {
+                onFile(e.file.name)
+                if (VaultTrash.restore(ctx, e.rel) != null) ok++
+            }
+            "$ok dari ${items.size} file dipulihkan"
+        }
+    }
+
+    private fun askEmptyTrash() {
+        if (all.isEmpty()) return
+        showConfirm("Kosongkan Sampah (${all.size} file) secara aman?", "Kosongkan") {
+            val names = all.map { it.rel }
+            runOp("Mengosongkan Sampah") { _ ->
+                VaultTrash.purge(ctx, names, cancel)
+                "Sampah dikosongkan"
             }
         }
     }
@@ -373,7 +547,7 @@ class BrankasPanel(
 
     private fun doRename(e: Vault.Entry, newName: String) {
         val clean = Vault.sanitize(newName)
-        if (clean.isEmpty()) {
+        if (newName.isEmpty()) {
             setStatus("Nama tidak valid")
             return
         }
@@ -393,20 +567,73 @@ class BrankasPanel(
         }
     }
 
+    private fun askTags() {
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        val rels = items.map { it.rel }
+        if (items.size == 1) {
+            showInput("Tag (pisahkan koma/spasi)", items[0].tags.joinToString(" ")) { t ->
+                val tags = VaultMeta.parseTags(t)
+                VaultMeta.update(ctx, rels) { a -> VaultMeta.Attr(tags, a.coll, a.fav) }
+                clearSelection()
+                refresh()
+                setStatus(if (tags.isEmpty()) "Tag dihapus" else "Tag: " + tags.joinToString(" ") { "#$it" })
+            }
+        } else {
+            showInput("Tambah tag ke ${items.size} file", "") { t ->
+                val add = VaultMeta.parseTags(t)
+                VaultMeta.update(ctx, rels) { a ->
+                    VaultMeta.Attr((a.tags + add).distinct().take(12), a.coll, a.fav)
+                }
+                clearSelection()
+                refresh()
+                setStatus("Tag ditambahkan")
+            }
+        }
+    }
+
+    private fun askCollection() {
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        val rels = items.map { it.rel }
+        val initial = if (items.size == 1) items[0].coll else ""
+        showInput("Koleksi (kosongkan untuk melepas)", initial) { name ->
+            val c = name.trim()
+            VaultMeta.update(ctx, rels) { a -> VaultMeta.Attr(a.tags, c, a.fav) }
+            clearSelection()
+            refresh()
+            setStatus(if (c.isEmpty()) "Dilepas dari koleksi" else "Masuk koleksi: $c")
+        }
+    }
+
+    private fun toggleFavSelected() {
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        val makeFav = !items.all { it.fav }
+        VaultMeta.update(ctx, items.map { it.rel }) { a -> VaultMeta.Attr(a.tags, a.coll, makeFav) }
+        clearSelection()
+        refresh()
+        setStatus(if (makeFav) "Disematkan ★" else "Sematan dilepas")
+    }
+
     private fun showInfoSelected() {
         val items = selectedEntries()
         if (items.isEmpty()) return
         val sb = StringBuilder()
         if (items.size == 1) {
             val e = items[0]
-            val dirPart = e.file.parentFile?.relativeTo(Vault.dir(ctx))?.path ?: ""
+            val dirPart = if (trashMode) "Sampah" else
+                "Brankas/" + (e.file.parentFile?.relativeTo(Vault.dir(ctx))?.path ?: "")
             sb.append("Nama: ${e.file.name}\n")
-            sb.append("Lokasi: Brankas/${dirPart}\n")
+            sb.append("Lokasi: $dirPart\n")
             sb.append("Sumber: ${e.source}")
             if (e.pkg.isNotEmpty()) sb.append(" (${e.pkg})")
             sb.append("\n")
-            sb.append("Ditambahkan: ${dateFmt.format(Date(e.addedAt))}\n")
+            sb.append("${if (trashMode) "Dihapus" else "Ditambahkan"}: ${dateFmt.format(Date(e.addedAt))}\n")
             sb.append("Diubah: ${dateFmt.format(Date(e.mtime))}\n")
+            if (e.coll.isNotEmpty()) sb.append("Koleksi: ${e.coll}\n")
+            if (e.tags.isNotEmpty()) sb.append("Tag: ${e.tags.joinToString(" ") { "#$it" }}\n")
+            if (e.fav) sb.append("★ Disematkan\n")
             sb.append("Ukuran: ${FileOps.formatSize(e.size)}")
         } else {
             var total = 0L
@@ -438,11 +665,83 @@ class BrankasPanel(
         refilter()
     }
 
-    private fun toggleView() {
-        gridMode = !gridMode
-        Prefs.setBkGrid(ctx, gridMode)
+    private fun cycleTag() {
+        val tags = all.flatMap { it.tags }.distinct().sorted()
+        if (tags.isEmpty()) {
+            setStatus("Belum ada tag. Pilih file lalu ketuk 🏷 Tag.")
+            return
+        }
+        val cur = tagFilter
+        val idx = if (cur == null) -1 else tags.indexOf(cur)
+        tagFilter = if (idx + 1 >= tags.size) null else tags[idx + 1]
+        refilter()
+    }
+
+    private fun cycleGroup() {
+        groupBy = (groupBy + 1) % groupLabels.size
+        groupValue = null
+        refilter()
+    }
+
+    private fun cycleView() {
+        viewMode = (viewMode + 1) % viewLabels.size
+        Prefs.setBkView(ctx, viewMode)
         grid.adapter = adapter
         refilter()
+    }
+
+    // ---------- duplikat ----------
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        FileInputStream(f).use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                if (cancel.get()) throw Cancelled()
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { String.format(Locale.US, "%02x", it.toInt() and 0xFF) }
+    }
+
+    private fun scanDuplicates() {
+        val list = all
+        runOp("Memindai duplikat") { onFile ->
+            val bySize = list.filter { it.size > 0 }.groupBy { it.size }.filter { it.value.size > 1 }
+            val idx = HashMap<String, Int>()
+            var groups = 0
+            var files = 0
+            for ((_, same) in bySize) {
+                val byHash = HashMap<String, MutableList<Vault.Entry>>()
+                for (e in same) {
+                    onFile(e.file.name)
+                    byHash.getOrPut(sha256(e.file)) { ArrayList() }.add(e)
+                }
+                for ((_, g) in byHash) {
+                    if (g.size < 2) continue
+                    for (e in g) idx[e.rel] = groups
+                    groups++
+                    files += g.size
+                }
+            }
+            dupIndex = idx
+            dupMode = groups > 0
+            if (groups > 0) "$groups grup kembar ($files file). Ketuk \"Pilih kelebihan\" lalu hapus." else "Tidak ada duplikat"
+        }
+    }
+
+    private fun selectExtras() {
+        val byGroup = shown.groupBy { dupIndex[it.rel] ?: -1 }
+        for ((g, members) in byGroup) {
+            if (g < 0) continue
+            val keep = members.minByOrNull { it.addedAt }
+            for (m in members) if (m !== keep) selected.add(m.rel)
+        }
+        selecting = selected.isNotEmpty()
+        refilter()
+        setStatus("${selected.size} salinan dipilih (yang tertua dipertahankan)")
     }
 
     // ---------- bar sebaris ----------
@@ -610,30 +909,69 @@ class BrankasPanel(
 
     private fun updateChrome() {
         toolbar.removeAllViews()
-        fun add(label: String, action: () -> Unit) {
-            toolbar.addView(chip(label, false) {
+        fun add(label: String, accent: Boolean = false, action: () -> Unit) {
+            toolbar.addView(chip(label, accent) {
                 endInput()
                 action()
             }, chipLp())
         }
         if (busy) {
             add("■ Batal") { cancel.set(true) }
+        } else if (selecting && trashMode) {
+            add("Info") { showInfoSelected() }
+            add("↩ Pulihkan", true) { restoreSelected() }
+            add("Hapus aman") { askShred() }
+            add("Semua") { selectAll() }
+            add("Batal") { clearSelection() }
         } else if (selecting) {
             add("Info") { showInfoSelected() }
             if (selected.size == 1) add("Nama") { askRename() }
+            add("🏷 Tag") { askTags() }
+            add("📂 Koleksi") { askCollection() }
+            add(if (selectedEntries().all { it.fav }) "☆ Lepas" else "★ Sematkan") { toggleFavSelected() }
             add("Keluarkan") { exportSelected(false) }
             add("Pindah keluar") { exportSelected(true) }
             add("Bagikan") { shareSelected() }
-            add("Hapus") { askDelete() }
+            add("Hapus") { trashSelected() }
+            add("Hapus aman") { askShred() }
             add("Semua") { selectAll() }
             add("Batal") { clearSelection() }
+        } else if (trashMode) {
+            add("← Brankas", true) { setTrashMode(false) }
+            add(viewLabels[viewMode]) { cycleView() }
+            add("Urut: ${sortLabels[sortMode]}") { cycleSort() }
+            add(if (query.isEmpty()) "🔍" else "🔍 \"$query\"") { showSearch() }
+            add("Kosongkan") { askEmptyTrash() }
+            add("↻") { refresh() }
+        } else if (dupMode) {
+            add("Pilih kelebihan", true) { selectExtras() }
+            add(viewLabels[viewMode]) { cycleView() }
+            add("Keluar duplikat") {
+                dupMode = false
+                refilter()
+            }
         } else {
-            add(if (gridMode) "▦ Grid" else "☰ Daftar") { toggleView() }
+            if (groupValue != null) {
+                add("← Folder", true) {
+                    groupValue = null
+                    refilter()
+                }
+            }
+            add(viewLabels[viewMode]) { cycleView() }
             add("Urut: ${sortLabels[sortMode]}") { cycleSort() }
             add("Tipe: ${typeLabels[typeFilter]}") { cycleType() }
             val sf = sourceFilter
             add("Sumber: ${if (sf == null) "Semua" else if (sf.length > 10) sf.substring(0, 10) + "…" else sf}") { cycleSource() }
+            val tf = tagFilter
+            add("Tag: ${if (tf == null) "Semua" else "#$tf"}") { cycleTag() }
+            add("Folder: ${groupLabels[groupBy]}", groupBy != 0) { cycleGroup() }
+            add(if (favOnly) "★ Favorit" else "☆ Favorit", favOnly) {
+                favOnly = !favOnly
+                refilter()
+            }
             add(if (query.isEmpty()) "🔍" else "🔍 \"$query\"") { showSearch() }
+            add("Duplikat") { scanDuplicates() }
+            add("🗑 Sampah") { setTrashMode(true) }
             add("↻") { refresh() }
         }
     }
@@ -645,10 +983,10 @@ class BrankasPanel(
         summaryView.gravity = Gravity.CENTER_VERTICAL
         summaryView.setTextColor(p.displaySub)
         summaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        summaryView.maxLines = 1
+        summaryView.maxLines = 2
         summaryView.ellipsize = TextUtils.TruncateAt.END
         summaryView.setPadding(dp(4), 0, dp(4), 0)
-        root.addView(summaryView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
+        root.addView(summaryView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val scroll = HorizontalScrollView(ctx)
         scroll.isHorizontalScrollBarEnabled = false
@@ -667,7 +1005,7 @@ class BrankasPanel(
         emptyText.visibility = View.GONE
         root.addView(emptyText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        grid.numColumns = if (gridMode) 3 else 1
+        grid.numColumns = viewCols[viewMode]
         grid.verticalSpacing = dp(4)
         grid.horizontalSpacing = dp(4)
         grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -675,10 +1013,10 @@ class BrankasPanel(
         grid.overScrollMode = View.OVER_SCROLL_NEVER
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, pos, _ ->
-            if (pos in shown.indices) onItemClick(shown[pos])
+            if (pos in rows.indices) onRowClick(rows[pos])
         }
         grid.setOnItemLongClickListener { _, _, pos, _ ->
-            if (pos in shown.indices) onItemLong(shown[pos])
+            if (pos in rows.indices) onRowLong(rows[pos])
             true
         }
         root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -707,19 +1045,28 @@ class BrankasPanel(
         fl.clipToOutline = true
         val gl = TextView(ctx)
         gl.gravity = Gravity.CENTER
-        gl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        gl.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (viewMode >= 2) 16f else 22f)
         fl.addView(gl, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val iv = ImageView(ctx)
         iv.scaleType = ImageView.ScaleType.CENTER_CROP
         fl.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val ck = TextView(ctx)
         ck.gravity = Gravity.CENTER
-        ck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        ck.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (viewMode >= 2) 12f else 16f)
         ck.setTextColor(p.opFg)
-        ck.background = round(p.opBg, dp(9).toFloat())
-        val clp = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END)
-        clp.setMargins(0, dp(3), dp(3), 0)
+        val cs = if (viewMode >= 2) 16 else 20
+        ck.background = round(p.opBg, dp(cs / 2).toFloat())
+        val clp = FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP or Gravity.END)
+        clp.setMargins(0, dp(2), dp(2), 0)
         fl.addView(ck, clp)
+        val st = TextView(ctx)
+        st.text = "★"
+        st.gravity = Gravity.CENTER
+        st.setTextColor(0xFFFFC107.toInt())
+        st.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (viewMode >= 2) 11f else 14f)
+        val slp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
+        slp.setMargins(dp(3), dp(1), 0, 0)
+        fl.addView(st, slp)
         return fl
     }
 
@@ -727,6 +1074,8 @@ class BrankasPanel(
         val gl = fl.getChildAt(0) as TextView
         val iv = fl.getChildAt(1) as ImageView
         val ck = fl.getChildAt(2) as TextView
+        val st = fl.getChildAt(3) as TextView
+        st.visibility = if (e.fav) View.VISIBLE else View.GONE
         gl.text = glyph(e.file)
         gl.visibility = View.VISIBLE
         iv.setImageDrawable(null)
@@ -785,7 +1134,18 @@ class BrankasPanel(
         }
     }
 
-    // ---------- sel daftar / grid ----------
+    // ---------- sel daftar / grid / folder ----------
+
+    private fun tv(size: Float, lines: Int, ell: TextUtils.TruncateAt): TextView {
+        val t = TextView(ctx)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        t.maxLines = lines
+        t.ellipsize = ell
+        return t
+    }
+
+    private fun wrap(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
     private fun makeListCell(): View {
         val row = LinearLayout(ctx)
@@ -795,65 +1155,119 @@ class BrankasPanel(
         row.addView(makeThumbView(), LinearLayout.LayoutParams(dp(46), dp(46)))
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
-        val name = TextView(ctx)
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        name.maxLines = 1
-        name.ellipsize = TextUtils.TruncateAt.MIDDLE
-        col.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val meta = TextView(ctx)
-        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-        meta.maxLines = 1
-        meta.ellipsize = TextUtils.TruncateAt.END
-        col.addView(meta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val src = TextView(ctx)
-        src.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-        src.maxLines = 1
-        src.ellipsize = TextUtils.TruncateAt.END
-        col.addView(src, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(tv(13f, 1, TextUtils.TruncateAt.MIDDLE), wrap())
+        col.addView(tv(10f, 1, TextUtils.TruncateAt.END), wrap())
+        col.addView(tv(10f, 1, TextUtils.TruncateAt.END), wrap())
         val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         clp.leftMargin = dp(8)
         row.addView(col, clp)
         return row
     }
 
+    private fun gridThumbDp(): Int = when (viewMode) {
+        1 -> 72
+        2 -> 48
+        else -> 40
+    }
+
     private fun makeGridCell(): View {
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(3), dp(3), dp(3), dp(3))
-        col.addView(makeThumbView(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)))
-        val name = TextView(ctx)
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-        name.maxLines = 2
-        name.ellipsize = TextUtils.TruncateAt.MIDDLE
+        col.setPadding(dp(2), dp(2), dp(2), dp(2))
+        col.addView(makeThumbView(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(gridThumbDp())))
+        val small = viewMode >= 2
+        val name = tv(if (small) 8f else 10f, if (small) 1 else 2, if (small) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE)
         name.gravity = Gravity.CENTER
-        col.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val src = TextView(ctx)
-        src.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-        src.maxLines = 1
-        src.ellipsize = TextUtils.TruncateAt.END
+        col.addView(name, wrap())
+        val src = tv(9f, 1, TextUtils.TruncateAt.END)
         src.gravity = Gravity.CENTER
-        col.addView(src, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        src.visibility = if (small) View.GONE else View.VISIBLE
+        col.addView(src, wrap())
         return col
     }
 
+    private fun makeFolderCell(): View {
+        if (viewMode == 0) {
+            val row = LinearLayout(ctx)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(8), dp(8), dp(8), dp(8))
+            val ic = TextView(ctx)
+            ic.text = "📂"
+            ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            row.addView(ic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val col = LinearLayout(ctx)
+            col.orientation = LinearLayout.VERTICAL
+            col.addView(tv(14f, 1, TextUtils.TruncateAt.END), wrap())
+            col.addView(tv(10f, 1, TextUtils.TruncateAt.END), wrap())
+            val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            clp.leftMargin = dp(10)
+            row.addView(col, clp)
+            return row
+        }
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER_HORIZONTAL
+        col.setPadding(dp(2), dp(2), dp(2), dp(2))
+        val ic = TextView(ctx)
+        ic.text = "📂"
+        ic.gravity = Gravity.CENTER
+        ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (viewMode >= 2) 20f else 30f)
+        col.addView(ic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(gridThumbDp())))
+        val small = viewMode >= 2
+        val name = tv(if (small) 8f else 10f, 1, TextUtils.TruncateAt.END)
+        name.gravity = Gravity.CENTER
+        col.addView(name, wrap())
+        val cnt = tv(9f, 1, TextUtils.TruncateAt.END)
+        cnt.gravity = Gravity.CENTER
+        cnt.visibility = if (small) View.GONE else View.VISIBLE
+        col.addView(cnt, wrap())
+        return col
+    }
+
+    private fun shortName(n: String): String = if (n.length > 6) n.substring(0, 5) + "…" else n
+
     private inner class ItemAdapter : BaseAdapter() {
-        override fun getCount(): Int = shown.size
-        override fun getItem(position: Int): Any = shown[position]
+        override fun getCount(): Int = rows.size
+        override fun getItem(position: Int): Any = rows[position]
         override fun getItemId(position: Int): Long = position.toLong()
-        override fun getViewTypeCount(): Int = 2
-        override fun getItemViewType(position: Int): Int = if (gridMode) 1 else 0
+        override fun getViewTypeCount(): Int = 3
+        override fun getItemViewType(position: Int): Int =
+            if (rows[position] is Folder) 2 else if (viewMode == 0) 0 else 1
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val e = shown[position]
+            val row = rows[position]
+            val small = viewMode >= 2
+            if (row is Folder) {
+                val v = (convertView ?: makeFolderCell()) as LinearLayout
+                if (viewMode == 0) {
+                    val col = v.getChildAt(1) as LinearLayout
+                    val n = col.getChildAt(0) as TextView
+                    val c = col.getChildAt(1) as TextView
+                    n.text = row.label
+                    n.setTextColor(p.display)
+                    c.text = "${row.count} file"
+                    c.setTextColor(p.displaySub)
+                } else {
+                    val n = v.getChildAt(1) as TextView
+                    val c = v.getChildAt(2) as TextView
+                    n.text = if (small) shortName(row.label) else row.label
+                    n.setTextColor(p.display)
+                    c.text = "${row.count} file"
+                    c.setTextColor(p.displaySub)
+                }
+                return v
+            }
+            val e = row as Vault.Entry
             val isSel = e.rel in selected
             val bgColor = if (isSel) p.funcBg else 0
-            if (gridMode) {
+            if (viewMode != 0) {
                 val v = (convertView ?: makeGridCell()) as LinearLayout
                 v.setBackgroundColor(bgColor)
-                bindThumb(v.getChildAt(0) as FrameLayout, e, dp(72), isSel)
+                bindThumb(v.getChildAt(0) as FrameLayout, e, dp(gridThumbDp()), isSel)
                 val name = v.getChildAt(1) as TextView
                 val src = v.getChildAt(2) as TextView
-                name.text = e.file.name
+                name.text = if (small) shortName(e.file.name) else e.file.name
                 name.setTextColor(p.display)
                 src.text = e.source
                 src.setTextColor(p.displaySub)
@@ -868,9 +1282,14 @@ class BrankasPanel(
             val src = col.getChildAt(2) as TextView
             name.text = e.file.name
             name.setTextColor(p.display)
-            meta.text = FileOps.formatSize(e.size) + " · " + dateFmt.format(Date(e.addedAt))
+            val dg = dupIndex[e.rel]
+            meta.text = FileOps.formatSize(e.size) + " · " + dateFmt.format(Date(e.addedAt)) +
+                (if (trashMode) " (dihapus)" else "") + (if (dupMode && dg != null) " · kembar #${dg + 1}" else "")
             meta.setTextColor(p.displaySub)
-            src.text = "dari: ${e.source}"
+            val extra = StringBuilder("dari: ${e.source}")
+            if (e.coll.isNotEmpty()) extra.append(" · 📂 ").append(e.coll)
+            if (e.tags.isNotEmpty()) extra.append(" · ").append(e.tags.joinToString(" ") { "#$it" })
+            src.text = extra.toString()
             src.setTextColor(p.funcFg)
             return v
         }

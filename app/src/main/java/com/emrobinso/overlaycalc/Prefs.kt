@@ -18,6 +18,7 @@ object Prefs {
     const val K_BK_GRID = "bk_grid"
     const val K_BK_SORT = "bk_sort"
     const val K_MODE = "mode"
+    const val K_BK_VIEW = "bk_view"
     const val K_CLOCK_ON = "clock_on"
     const val K_CLOCK_FPS = "clock_fps"
     const val K_CLOCK = "clock_flags"
@@ -99,5 +100,16 @@ object Prefs {
     fun clockFps(c: Context): Int = sp(c).getInt(K_CLOCK_FPS, 15).coerceIn(1, 30)
     fun setClockRun(c: Context, on: Boolean, fps: Int) {
         sp(c).edit().putBoolean(K_CLOCK_ON, on).putInt(K_CLOCK_FPS, fps.coerceIn(1, 30)).apply()
+    }
+
+    /** 0 = daftar, 1 = grid 3, 2 = grid 5, 3 = grid 6 */
+    fun bkView(c: Context): Int {
+        val s = sp(c)
+        if (s.contains(K_BK_VIEW)) return s.getInt(K_BK_VIEW, 0).coerceIn(0, 3)
+        return if (s.getBoolean(K_BK_GRID, false)) 1 else 0
+    }
+
+    fun setBkView(c: Context, v: Int) {
+        sp(c).edit().putInt(K_BK_VIEW, v.coerceIn(0, 3)).apply()
     }
 }

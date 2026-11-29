@@ -22,7 +22,10 @@ object Vault {
         val mtime: Long,
         val source: String,
         val pkg: String,
-        val addedAt: Long
+        val addedAt: Long,
+        val tags: List<String> = emptyList(),
+        val coll: String = "",
+        val fav: Boolean = false
     )
 
     fun dir(ctx: Context): File {
@@ -91,6 +94,7 @@ object Vault {
             if (m.remove(r) != null) changed = true
         }
         if (changed) writeIndex(ctx, m)
+        VaultMeta.remove(ctx, rels)
     }
 
     @Synchronized
@@ -101,6 +105,7 @@ object Vault {
             m[clean(newRel)] = meta
             writeIndex(ctx, m)
         }
+        VaultMeta.rename(ctx, oldRel, newRel)
     }
 
     /** Folder tujuan untuk file yang dibagikan dari aplikasi [label]. */
@@ -116,6 +121,7 @@ object Vault {
     fun listAll(ctx: Context): List<Entry> {
         val root = dir(ctx)
         val index = readIndex(ctx)
+        val metas = VaultMeta.read(ctx)
         val out = ArrayList<Entry>()
         fun walk(d: File) {
             val kids = d.listFiles() ?: return
@@ -126,6 +132,7 @@ object Vault {
                 } else {
                     val rel = k.relativeTo(root).path
                     val meta = index[rel]
+                    val at = metas[rel]
                     var source = meta?.label ?: ""
                     if (source.isEmpty()) {
                         val parts = rel.split(File.separator)
@@ -134,7 +141,8 @@ object Vault {
                     out.add(
                         Entry(
                             k, rel, k.length(), k.lastModified(), source,
-                            meta?.pkg ?: "", meta?.addedAt ?: k.lastModified()
+                            meta?.pkg ?: "", meta?.addedAt ?: k.lastModified(),
+                            at?.tags ?: emptyList(), at?.coll ?: "", at?.fav ?: false
                         )
                     )
                 }

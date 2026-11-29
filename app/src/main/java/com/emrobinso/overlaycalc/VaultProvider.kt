@@ -27,7 +27,8 @@ class VaultProvider : ContentProvider() {
 
     companion object {
         val COLUMNS = arrayOf(
-            "_id", "name", "rel_path", "size", "modified", "added_at", "source", "package", "mime", "uri"
+            "_id", "name", "rel_path", "size", "modified", "added_at", "source", "package", "mime", "uri",
+            "tags", "collection", "favorite"
         )
         private val IMAGE = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic")
         private val VIDEO = setOf("mp4", "mkv", "3gp", "webm", "mov", "avi")
@@ -111,6 +112,11 @@ class VaultProvider : ContentProvider() {
                 list = list.filter { it.file.name.lowercase(Locale.ROOT).contains(q) }
             }
             if (type != null) list = list.filter { typeOf(it.file) == type }
+            val tag = uri.getQueryParameter("tag")?.lowercase(Locale.ROOT)
+            if (!tag.isNullOrEmpty()) list = list.filter { tag in it.tags }
+            val coll = uri.getQueryParameter("collection")
+            if (coll != null) list = list.filter { it.coll == coll }
+            if (uri.getQueryParameter("favorite") == "1") list = list.filter { it.fav }
             val sort = uri.getQueryParameter("sort") ?: "added_desc"
             val desc = sort.endsWith("_desc")
             val key = sort.removeSuffix("_desc")
@@ -140,6 +146,9 @@ class VaultProvider : ContentProvider() {
                         "package" -> e.pkg
                         "mime" -> mimeOf(e.file)
                         "uri" -> uriOf(e.rel).toString()
+                        "tags" -> e.tags.joinToString(",")
+                        "collection" -> e.coll
+                        "favorite" -> if (e.fav) 1 else 0
                         else -> null
                     }
                 )
@@ -210,11 +219,24 @@ class VaultProvider : ContentProvider() {
         if (isList(uri) || values == null) return 0
         val f = resolve(uri) ?: return 0
         if (!f.isFile) return 0
-        val newName = values.getAsString("name") ?: return 0
+        val rel0 = relC(f)
+        var changed = 0
+        if (values.containsKey("tags") || values.containsKey("collection") || values.containsKey("favorite")) {
+            VaultMeta.update(ctx, listOf(rel0)) { a ->
+                VaultMeta.Attr(
+                    if (values.containsKey("tags")) VaultMeta.parseTags(values.getAsString("tags") ?: "") else a.tags,
+                    if (values.containsKey("collection")) (values.getAsString("collection") ?: "") else a.coll,
+                    if (values.containsKey("favorite")) (values.getAsInteger("favorite") == 1) else a.fav
+                )
+            }
+            ctx.contentResolver.notifyChange(Uri.parse("content://${authority()}/files"), null)
+            changed = 1
+        }
+        val newName = values.getAsString("name") ?: return changed
         val dst = File(f.parentFile, Vault.sanitize(newName))
-        if (dst.exists()) return 0
+        if (dst.exists()) return changed
         val old = relC(f)
-        if (!f.renameTo(dst)) return 0
+        if (!f.renameTo(dst)) return changed
         Vault.rename(ctx, old, relC(dst))
         ctx.contentResolver.notifyChange(Uri.parse("content://${authority()}/files"), null)
         return 1

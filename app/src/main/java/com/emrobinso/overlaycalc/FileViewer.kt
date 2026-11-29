@@ -175,6 +175,12 @@ class FileViewer(
     private lateinit var nextBtn: TextView
     private lateinit var copyBtn: TextView
     private lateinit var htmlBtn: TextView
+    private lateinit var autoBtn: TextView
+    private lateinit var intervalBtn: TextView
+    private var autoPlay = false
+    private val intervals = intArrayOf(2, 3, 5, 10)
+    private var intervalIdx = 1
+    private val advanceRun = Runnable { advance() }
     private var token = 0
     private var disposed = false
 
@@ -213,7 +219,58 @@ class FileViewer(
         nextBtn.alpha = if (idx < list.size - 1) 1f else 0.35f
     }
 
+    private fun isMedia(f: File): Boolean {
+        val e = f.extension.lowercase()
+        return e in imageExt || e in videoExt || e in audioExt
+    }
+
+    private fun updateAutoUi() {
+        val f = current
+        val show = f != null && isMedia(f)
+        autoBtn.visibility = if (show) View.VISIBLE else View.GONE
+        val isImg = f != null && f.extension.lowercase() in imageExt
+        intervalBtn.visibility = if (show && isImg) View.VISIBLE else View.GONE
+        autoBtn.text = if (autoPlay) "⏸ Henti" else "▶ Putar"
+        intervalBtn.text = "${intervals[intervalIdx]}s"
+    }
+
+    private fun toggleAuto() {
+        autoPlay = !autoPlay
+        handler.removeCallbacks(advanceRun)
+        updateAutoUi()
+        if (autoPlay) {
+            val f = current
+            if (f == null || !isMedia(f)) {
+                advance()
+            } else if (f.extension.lowercase() in imageExt) {
+                handler.postDelayed(advanceRun, intervals[intervalIdx] * 1000L)
+            } else {
+                // video/audio: lanjut otomatis saat selesai; mulai jika sedang berhenti
+                val v = video
+                if (v != null && !v.isPlaying) {
+                    v.start()
+                    playBtn?.text = "❚❚"
+                }
+            }
+        }
+    }
+
+    private fun advance() {
+        if (!autoPlay || disposed) return
+        var n = idx + 1
+        while (n < list.size && !isMedia(list[n])) n++
+        if (n >= list.size) {
+            autoPlay = false
+            updateAutoUi()
+            infoView.text = "Putar berurutan selesai"
+            return
+        }
+        idx = n
+        load(list[n])
+    }
+
     private fun load(f: File) {
+        handler.removeCallbacks(advanceRun)
         stopMedia()
         htmlMode = false
         lastText = ""
@@ -221,6 +278,7 @@ class FileViewer(
         htmlBtn.visibility = View.GONE
         updateNav()
         current = f
+        updateAutoUi()
         titleView.text = f.name
         body.removeAllViews()
         val my = ++token
@@ -237,6 +295,8 @@ class FileViewer(
 
     /** Tutup tampilan dan hentikan media. */
     fun stopAll() {
+        autoPlay = false
+        handler.removeCallbacks(advanceRun)
         token++
         stopMedia()
         body.removeAllViews()
@@ -328,6 +388,22 @@ class FileViewer(
         htmlBtn = chip("🌐", false) { toggleHtml() }
         htmlBtn.visibility = View.GONE
         nav.addView(htmlBtn, chipLp())
+        autoBtn = chip("▶ Putar", false) { toggleAuto() }
+        autoBtn.visibility = View.GONE
+        nav.addView(autoBtn, chipLp())
+        intervalBtn = chip("3s", false) {
+            intervalIdx = (intervalIdx + 1) % intervals.size
+            updateAutoUi()
+            if (autoPlay) {
+                handler.removeCallbacks(advanceRun)
+                val cf = current
+                if (cf != null && cf.extension.lowercase() in imageExt) {
+                    handler.postDelayed(advanceRun, intervals[intervalIdx] * 1000L)
+                }
+            }
+        }
+        intervalBtn.visibility = View.GONE
+        nav.addView(intervalBtn, chipLp())
         root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
 
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -538,12 +614,14 @@ class FileViewer(
                 if (!disposed && my == token) {
                     if (result == null) {
                         showMessage("Gagal memuat gambar.\nCoba tombol ↗ Luar.")
+                        if (autoPlay) handler.postDelayed(advanceRun, 1500)
                     } else {
                         body.removeAllViews()
                         val iv = ZoomImageView(ctx)
                         body.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                         iv.setBitmap(result)
                         infoView.text = "${FileOps.formatSize(f.length())} · $fw×$fh · cubit untuk zoom, ketuk 2× reset"
+                        if (autoPlay) handler.postDelayed(advanceRun, intervals[intervalIdx] * 1000L)
                     }
                 }
             }
@@ -623,9 +701,13 @@ class FileViewer(
             play.text = "❚❚"
             startTick()
         }
-        vv.setOnCompletionListener { play.text = "▶" }
+        vv.setOnCompletionListener {
+            play.text = "▶"
+            if (autoPlay) advance()
+        }
         vv.setOnErrorListener { _, _, _ ->
             showMessage("Gagal memutar file ini.\nCoba tombol ↗ Luar.")
+            if (autoPlay) handler.postDelayed(advanceRun, 1500)
             true
         }
         vv.setVideoPath(f.absolutePath)

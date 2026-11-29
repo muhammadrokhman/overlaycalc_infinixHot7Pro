@@ -28,6 +28,9 @@ val uri = base.buildUpon()
     .appendQueryParameter("type", "image")       // image | video | audio | doc | other
     .appendQueryParameter("source", "WhatsApp")  // opsional
     .appendQueryParameter("q", "foto")           // opsional, cari nama
+    .appendQueryParameter("tag", "kerja")        // opsional, filter tag
+    .appendQueryParameter("collection", "Proyek A") // opsional, filter koleksi
+    .appendQueryParameter("favorite", "1")       // opsional, hanya yang disematkan
     .appendQueryParameter("sort", "added_desc")  // name|size|added|modified|source (+ _desc)
     .appendQueryParameter("limit", "50")
     .build()
@@ -39,7 +42,8 @@ contentResolver.query(uri, null, null, null, null)?.use { c ->
 }
 ```
 
-Kolom: `_id, name, rel_path, size, modified, added_at, source, package, mime, uri`.
+Kolom: `_id, name, rel_path, size, modified, added_at, source, package, mime, uri, tags, collection, favorite`
+(`tags` dipisah koma, `favorite` 0 atau 1). File yang ada di Sampah tidak terlihat oleh API.
 
 ## Baca dan edit
 
@@ -60,6 +64,12 @@ val v = ContentValues().apply {
 }
 val newUri = contentResolver.insert(base, v)      // membuat file kosong, lalu tulis lewat openOutputStream
 contentResolver.update(fileUri, ContentValues().apply { put("name", "baru.png") }, null, null)
+// atur atribut (semua opsional): tags, collection, favorite
+contentResolver.update(fileUri, ContentValues().apply {
+    put("tags", "kerja logo")
+    put("collection", "Proyek A")
+    put("favorite", 1)
+}, null, null)
 contentResolver.delete(fileUri, null, null)
 ```
 
