@@ -18,6 +18,8 @@ object Prefs {
     const val K_BK_GRID = "bk_grid"
     const val K_BK_SORT = "bk_sort"
     const val K_MODE = "mode"
+    const val K_CLOCK_ON = "clock_on"
+    const val K_CLOCK_FPS = "clock_fps"
     const val K_CLOCK = "clock_flags"
     const val K_CLOCK24 = "clock_24"
 
@@ -82,14 +84,20 @@ object Prefs {
         sp(c).edit().putBoolean(K_FM_HIDDEN, v).apply()
     }
 
-    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 2)
+    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 4)
     fun setMode(c: Context, v: Int) {
-        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 2)).apply()
+        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 4)).apply()
     }
 
     fun clockFlags(c: Context): Int = sp(c).getInt(K_CLOCK, 255)
     fun clock24(c: Context): Boolean = sp(c).getBoolean(K_CLOCK24, true)
     fun setClock(c: Context, flags: Int, is24: Boolean) {
         sp(c).edit().putInt(K_CLOCK, flags).putBoolean(K_CLOCK24, is24).apply()
+    }
+
+    fun clockOn(c: Context): Boolean = sp(c).getBoolean(K_CLOCK_ON, false)
+    fun clockFps(c: Context): Int = sp(c).getInt(K_CLOCK_FPS, 15).coerceIn(1, 30)
+    fun setClockRun(c: Context, on: Boolean, fps: Int) {
+        sp(c).edit().putBoolean(K_CLOCK_ON, on).putInt(K_CLOCK_FPS, fps.coerceIn(1, 30)).apply()
     }
 }

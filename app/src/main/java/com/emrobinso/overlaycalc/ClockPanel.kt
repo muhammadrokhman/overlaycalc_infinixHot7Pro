@@ -6,7 +6,8 @@ import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
-import android.view.Choreographer
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -38,8 +39,10 @@ class ClockPanel(
 
     private var flags = Prefs.clockFlags(ctx)
     private var is24 = Prefs.clock24(ctx)
-    private var frozen = false
-    private var frozenMillis = 0L
+    private val handler = Handler(Looper.getMainLooper())
+    private val fpsSteps = intArrayOf(1, 2, 5, 10, 15, 20, 25, 30)
+    private var on = Prefs.clockOn(ctx)
+    private var fps = Prefs.clockFps(ctx)
     private var lastShown = ""
     private var running = false
 
@@ -50,11 +53,11 @@ class ClockPanel(
     private val presets = LinearLayout(ctx)
     private val cal = Calendar.getInstance()
 
-    private val frame = object : Choreographer.FrameCallback {
-        override fun doFrame(frameTimeNanos: Long) {
+    private val loop = object : Runnable {
+        override fun run() {
             if (!running) return
             tick()
-            Choreographer.getInstance().postFrameCallback(this)
+            handler.postDelayed(this, (1000 / fps).toLong())
         }
     }
 
@@ -75,14 +78,16 @@ class ClockPanel(
     }
 
     private fun start() {
-        if (running) return
+        stop()
+        tick()
+        if (!on) return
         running = true
-        Choreographer.getInstance().postFrameCallback(frame)
+        handler.postDelayed(loop, (1000 / fps).toLong())
     }
 
     private fun stop() {
         running = false
-        Choreographer.getInstance().removeFrameCallback(frame)
+        handler.removeCallbacks(loop)
     }
 
     override fun handleBack(): Boolean = false
@@ -139,7 +144,7 @@ class ClockPanel(
     }
 
     private fun tick() {
-        cal.timeInMillis = if (frozen) frozenMillis else System.currentTimeMillis()
+        cal.timeInMillis = System.currentTimeMillis()
         val t = timeText(cal)
         val d = dateText(cal)
         val key = t + "|" + d
@@ -171,13 +176,30 @@ class ClockPanel(
         setFlags(flags xor bit)
     }
 
-    private fun toggleFreeze() {
-        frozen = !frozen
-        if (frozen) frozenMillis = System.currentTimeMillis()
-        noteView.text = if (frozen) "⏸ dibekukan · ketuk jam untuk lanjut" else "Ketuk jam untuk membekukan"
+    private fun updateNote() {
+        noteView.text = if (on) "Aktif · $fps fps" else "Nonaktif · ketuk jam untuk segarkan"
+    }
+
+    private fun toggleOn() {
+        on = !on
+        Prefs.setClockRun(ctx, on, fps)
+        start()
+        updateNote()
+        renderChips()
+    }
+
+    private fun cycleFps() {
+        val i = fpsSteps.indexOf(fps)
+        fps = fpsSteps[(i + 1) % fpsSteps.size]
+        Prefs.setClockRun(ctx, on, fps)
+        if (on) start()
+        updateNote()
+        renderChips()
+    }
+
+    private fun refreshOnce() {
         lastShown = ""
         tick()
-        renderChips()
     }
 
     private fun copyNow() {
@@ -222,7 +244,9 @@ class ClockPanel(
 
     private fun renderChips() {
         presets.removeAllViews()
-        presets.addView(chip(if (frozen) "▶ Lanjut" else "⏸ Bekukan", frozen) { toggleFreeze() }, lp())
+        presets.addView(chip(if (on) "⏸ Nonaktifkan" else "▶ Aktifkan", on) { toggleOn() }, lp())
+        presets.addView(chip("FPS: $fps", false) { cycleFps() }, lp())
+        if (!on) presets.addView(chip("↻", false) { refreshOnce() }, lp())
         presets.addView(chip("Salin", false) { copyNow() }, lp())
         presets.addView(chip("Penuh", flags == ALL) { setFlags(ALL, true) }, lp())
         presets.addView(chip("Tanpa jam", false) { setFlags((flags or M or S or MS) and H.inv()) }, lp())
@@ -259,7 +283,7 @@ class ClockPanel(
         center.orientation = LinearLayout.VERTICAL
         center.gravity = Gravity.CENTER
         center.isClickable = true
-        center.setOnClickListener { toggleFreeze() }
+        center.setOnClickListener { if (!on) refreshOnce() }
 
         timeView.gravity = Gravity.CENTER
         timeView.setTextColor(p.display)
@@ -279,7 +303,7 @@ class ClockPanel(
         noteView.setTextColor(p.displaySub)
         noteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
         noteView.maxLines = 1
-        noteView.text = "Ketuk jam untuk membekukan"
+        updateNote()
         root.addView(noteView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         root.addView(scroller(presets), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))

@@ -15,7 +15,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.HorizontalScrollView
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -35,7 +37,7 @@ class ClipPanel(
     private val p: Palette,
     private val setWindowFocusable: (Boolean) -> Unit
 ) : Panel {
-    private class Clip(val file: File, val text: String, val mtime: Long)
+    private class Clip(val file: File, val text: String, val mtime: Long, val tags: List<String>)
 
     private val handler = Handler(Looper.getMainLooper())
     private val density = ctx.resources.displayMetrics.density
@@ -45,6 +47,12 @@ class ClipPanel(
     private val dateFmt = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault())
 
     private var items: List<Clip> = emptyList()
+    private var shown: List<Clip> = emptyList()
+    private var tagFilter: String? = null
+    private var inputView: EditText? = null
+    private val tagFile = File(ctx.filesDir, "klip.tags")
+    private val tagRow = LinearLayout(ctx)
+    private val tagScroll = HorizontalScrollView(ctx)
     private var editing: File? = null
     private var inputActive = false
     private var disposed = false
@@ -99,10 +107,11 @@ class ClipPanel(
         inputActive = true
         setWindowFocusable(true)
         handler.postDelayed({
-            if (inputActive && !disposed && editing != null) {
-                editor.requestFocus()
+            val target: EditText? = inputView ?: (if (editing != null) editor else null)
+            if (inputActive && !disposed && target != null) {
+                target.requestFocus()
                 val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+                imm.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT)
             }
         }, 150)
     }
@@ -116,13 +125,136 @@ class ClipPanel(
         } catch (e: Exception) {
         }
         editor.clearFocus()
+        inputView?.clearFocus()
         setWindowFocusable(false)
+    }
+
+    // ---------- tag ----------
+
+    private fun readTags(): MutableMap<String, List<String>> {
+        val m = LinkedHashMap<String, List<String>>()
+        try {
+            if (tagFile.exists()) {
+                for (line in tagFile.readLines()) {
+                    val k = line.indexOf('\t')
+                    if (k <= 0) continue
+                    val tags = line.substring(k + 1).split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    if (tags.isNotEmpty()) m[line.substring(0, k)] = tags
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return m
+    }
+
+    private fun writeTags(m: Map<String, List<String>>) {
+        try {
+            val sb = StringBuilder()
+            for ((k, v) in m) {
+                if (v.isNotEmpty()) sb.append(k).append('\t').append(v.joinToString(",")).append('\n')
+            }
+            tagFile.writeText(sb.toString())
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun parseTags(raw: String): List<String> =
+        raw.split(',', ' ', ';', '\n', '\t')
+            .map { it.trim().trimStart('#').lowercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(8)
+
+    private fun setTags(name: String, tags: List<String>) {
+        val m = readTags()
+        if (tags.isEmpty()) m.remove(name) else m[name] = tags
+        writeTags(m)
+    }
+
+    private fun showTagInput(f: File) {
+        hideBar()
+        barHost.visibility = View.VISIBLE
+        val cap = TextView(ctx)
+        cap.text = "Tag (pisahkan dengan koma atau spasi)"
+        cap.setTextColor(p.displaySub)
+        cap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        barHost.addView(cap)
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val et = EditText(ctx)
+        val cur = readTags()[f.name] ?: emptyList()
+        val initial = cur.joinToString(" ")
+        et.setText(initial)
+        et.setSelection(initial.length)
+        et.setTextColor(p.digitFg)
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        et.imeOptions = EditorInfo.IME_ACTION_DONE
+        et.setPadding(dp(10), 0, dp(10), 0)
+        et.background = round(p.digitBg, dp(10).toFloat())
+        et.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) beginInput()
+            false
+        }
+        val submit = {
+            val tags = parseTags(et.text.toString())
+            hideBar()
+            setTags(f.name, tags)
+            reload()
+            flash(if (tags.isEmpty()) "Tag dihapus" else "Tag: " + tags.joinToString(" ") { "#$it" })
+        }
+        et.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        inputView = et
+        row.addView(et, LinearLayout.LayoutParams(0, dp(34), 1f))
+        row.addView(chip("OK", true) { submit() }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        barHost.addView(row)
+        beginInput()
+    }
+
+    private fun renderTagRow() {
+        tagRow.removeAllViews()
+        val counts = LinkedHashMap<String, Int>()
+        for (c in items) for (t in c.tags) counts[t] = (counts[t] ?: 0) + 1
+        val tfNow = tagFilter
+        if (tfNow != null && !counts.containsKey(tfNow)) tagFilter = null
+        tagScroll.visibility = if (counts.isEmpty()) View.GONE else View.VISIBLE
+        tagRow.addView(chip("Semua", tagFilter == null) {
+            tagFilter = null
+            applyFilter()
+        }, chipLp())
+        for ((t, n) in counts.entries.sortedBy { it.key }) {
+            tagRow.addView(chip("#$t ($n)", tagFilter == t) {
+                tagFilter = if (tagFilter == t) null else t
+                applyFilter()
+            }, chipLp())
+        }
+    }
+
+    private fun applyFilter() {
+        val tf = tagFilter
+        shown = if (tf == null) items else items.filter { tf in it.tags }
+        renderTagRow()
+        adapter.notifyDataSetChanged()
+        titleView.text = if (tf == null) "📋 Klip (${items.size})" else "📋 #$tf (${shown.size})"
+        val empty = shown.isEmpty()
+        emptyText.visibility = if (empty) View.VISIBLE else View.GONE
+        list.visibility = if (empty) View.GONE else View.VISIBLE
     }
 
     // ---------- data ----------
 
     private fun reload() {
         val out = ArrayList<Clip>()
+        val tagMap = readTags()
         val files = dir.listFiles()
         if (files != null) {
             for (f in files) {
@@ -132,15 +264,17 @@ class ClipPanel(
                 } catch (e: Exception) {
                     ""
                 }
-                out.add(Clip(f, t, f.lastModified()))
+                out.add(Clip(f, t, f.lastModified(), tagMap[f.name] ?: emptyList()))
             }
         }
         items = out.sortedByDescending { it.mtime }
-        adapter.notifyDataSetChanged()
-        titleView.text = "📋 Klip (${items.size})"
-        val empty = items.isEmpty()
-        emptyText.visibility = if (empty) View.VISIBLE else View.GONE
-        list.visibility = if (empty) View.GONE else View.VISIBLE
+        // buang tag milik file yang sudah tidak ada
+        val names = items.map { it.file.name }.toSet()
+        if (tagMap.keys.any { it !in names }) {
+            tagMap.keys.retainAll(names)
+            writeTags(tagMap)
+        }
+        applyFilter()
     }
 
     private fun newFile(): File {
@@ -268,6 +402,7 @@ class ClipPanel(
             hideBar()
             openEditor(c.file)
         }, chipLp())
+        row.addView(chip("🏷 Tag", false) { showTagInput(c.file) }, chipLp())
         row.addView(chip("Salin", false) {
             hideBar()
             copyClip(c)
@@ -345,6 +480,10 @@ class ClipPanel(
     }
 
     private fun hideBar() {
+        if (inputView != null) {
+            inputView = null
+            if (editing == null) endInput()
+        }
         barHost.removeAllViews()
         barHost.visibility = View.GONE
     }
@@ -373,6 +512,12 @@ class ClipPanel(
         head.addView(chip("🗑", false) { askClearAll() }, chipLp())
         listPane.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
+        tagScroll.isHorizontalScrollBarEnabled = false
+        tagRow.orientation = LinearLayout.HORIZONTAL
+        tagScroll.addView(tagRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        tagScroll.visibility = View.GONE
+        listPane.addView(tagScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+
         emptyText.text = "Belum ada klip.\nSalin teks di aplikasi lain, lalu ketuk 📥 Ambil.\nAtau ketuk ✎ untuk menulis."
         emptyText.gravity = Gravity.CENTER
         emptyText.setTextColor(p.displaySub)
@@ -385,10 +530,10 @@ class ClipPanel(
         list.overScrollMode = View.OVER_SCROLL_NEVER
         list.adapter = adapter
         list.setOnItemClickListener { _, _, pos, _ ->
-            if (pos in items.indices) copyClip(items[pos])
+            if (pos in shown.indices) copyClip(shown[pos])
         }
         list.setOnItemLongClickListener { _, _, pos, _ ->
-            if (pos in items.indices) showActions(items[pos])
+            if (pos in shown.indices) showActions(shown[pos])
             true
         }
         listPane.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -401,6 +546,13 @@ class ClipPanel(
         eh.gravity = Gravity.CENTER_VERTICAL
         eh.addView(chip("← Simpan", true) { saveAndClose() }, chipLp())
         eh.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        eh.addView(chip("🏷 Tag", false) {
+            val f = editing
+            if (f != null) {
+                saveCurrent()
+                if (f.exists()) showTagInput(f) else flash("Tulis isi dulu")
+            }
+        }, chipLp())
         eh.addView(chip("Hapus", false) { askDeleteCurrent() }, chipLp())
         editPane.addView(eh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
@@ -431,12 +583,12 @@ class ClipPanel(
     }
 
     private inner class ClipAdapter : BaseAdapter() {
-        override fun getCount(): Int = items.size
-        override fun getItem(position: Int): Any = items[position]
+        override fun getCount(): Int = shown.size
+        override fun getItem(position: Int): Any = shown[position]
         override fun getItemId(position: Int): Long = position.toLong()
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val c = items[position]
+            val c = shown[position]
             val card: LinearLayout
             if (convertView == null) {
                 card = LinearLayout(ctx)
@@ -448,6 +600,12 @@ class ClipPanel(
                 t.maxLines = 4
                 t.ellipsize = TextUtils.TruncateAt.END
                 card.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                val g = TextView(ctx)
+                g.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                g.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                g.maxLines = 1
+                g.ellipsize = TextUtils.TruncateAt.END
+                card.addView(g, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 val m = TextView(ctx)
                 m.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                 card.addView(m, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -455,7 +613,11 @@ class ClipPanel(
                 card = convertView as LinearLayout
             }
             val t = card.getChildAt(0) as TextView
-            val m = card.getChildAt(1) as TextView
+            val g = card.getChildAt(1) as TextView
+            val m = card.getChildAt(2) as TextView
+            g.text = c.tags.joinToString(" ") { "#$it" }
+            g.setTextColor(p.opBg)
+            g.visibility = if (c.tags.isEmpty()) View.GONE else View.VISIBLE
             t.text = c.text.trim().ifEmpty { "(kosong)" }
             t.setTextColor(p.digitFg)
             m.text = dateFmt.format(Date(c.mtime)) + " · ${c.text.length} karakter"

@@ -554,35 +554,38 @@ class OverlayService : Service() {
             title.gravity = Gravity.CENTER_VERTICAL
             bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         } else {
+            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai")
+            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋")
+            val n = names.size
             val seg = LinearLayout(this)
             seg.orientation = LinearLayout.HORIZONTAL
             seg.gravity = Gravity.CENTER_VERTICAL
-            val names = arrayOf("Kalkulator", "Jam", "Klip")
-            val icons = arrayOf("🧮", "🕐", "📋")
-            for (i in 0..2) {
-                val on = i == modeNow
-                val tv = TextView(this)
-                tv.text = if (on) icons[i] + " " + names[i] else icons[i]
-                tv.gravity = Gravity.CENTER
-                tv.maxLines = 1
-                tv.setTextColor(if (on) p.opFg else p.barFg)
-                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 12f else 14f)
-                tv.setTypeface(Typeface.DEFAULT, if (on) Typeface.BOLD else Typeface.NORMAL)
-                tv.setPadding(dp(8), 0, dp(8), 0)
-                if (on) tv.background = round(p.opBg, dp(14).toFloat())
-                tv.isClickable = true
-                tv.setOnClickListener {
-                    if (Prefs.mode(this) != i) {
-                        panel?.endInput()
-                        Prefs.setMode(this, i)
-                        handler.post { rebuild() }
-                    }
-                }
-                val l = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28))
-                l.setMargins(dp(1), 0, dp(1), 0)
-                seg.addView(tv, l)
+            seg.background = round(p.opBg, dp(14).toFloat())
+            seg.setPadding(dp(10), 0, dp(10), 0)
+            seg.isClickable = true
+            val label = TextView(this)
+            label.text = icons[modeNow] + " " + names[modeNow]
+            label.setTextColor(p.opFg)
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            label.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            label.maxLines = 1
+            seg.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val dots = TextView(this)
+            dots.text = (0 until n).joinToString("") { if (it == modeNow) "●" else "○" }
+            dots.setTextColor(p.opFg)
+            dots.alpha = 0.8f
+            dots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7f)
+            val dlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            dlp.leftMargin = dp(8)
+            seg.addView(dots, dlp)
+            seg.setOnClickListener {
+                panel?.endInput()
+                Prefs.setMode(this, (Prefs.mode(this) + 1) % n)
+                handler.post { rebuild() }
             }
-            bar.addView(seg, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            val slp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28))
+            bar.addView(seg, slp)
+            bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         }
 
         val minBtn = barButton("–", p.barFg)
@@ -642,6 +645,14 @@ class OverlayService : Service() {
             val clock = ClockPanel(this, p)
             panel = clock
             col.addView(clock.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 3) {
+            val vol = VolumePanel(this, p)
+            panel = vol
+            col.addView(vol.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 4) {
+            val bat = BatteryPanel(this, p)
+            panel = bat
+            col.addView(bat.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             val clip = ClipPanel(this, p) { on -> setWindowFocusable(on) }
             panel = clip
