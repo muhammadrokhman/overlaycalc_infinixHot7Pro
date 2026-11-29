@@ -50,7 +50,7 @@ class OverlayService : Service() {
     private var builtTheme = -1
     private val handler = Handler(Looper.getMainLooper())
     private var secretMode = false
-    private var panel: SecretPanel? = null
+    private var panel: FileManagerPanel? = null
 
     // state kalkulator (bertahan saat tema diganti)
     private var expr = ""
@@ -146,7 +146,7 @@ class OverlayService : Service() {
             "Tutup", stopPi
         ).build()
         val n = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.sym_def_app_icon)
+            .setSmallIcon(R.drawable.ic_stat_calc)
             .setContentTitle("Overlay Calc aktif")
             .setContentText("Kalkulator melayang sedang tampil")
             .setContentIntent(openPi)
@@ -228,6 +228,15 @@ class OverlayService : Service() {
         }
     }
 
+    private fun openPermission() {
+        val i = Intent(this, PermissionActivity::class.java)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(i)
+        } catch (e: Exception) {
+        }
+    }
+
     // ---------- UI ----------
 
     private fun round(color: Int, radius: Float): GradientDrawable {
@@ -273,7 +282,7 @@ class OverlayService : Service() {
         col.setPadding(dp(8), dp(8), dp(8), dp(4))
         col.onBack = { panel?.handleBack() ?: false }
         col.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_OUTSIDE) panel?.endSearch()
+            if (e.action == MotionEvent.ACTION_OUTSIDE) panel?.endInput()
             false
         }
 
@@ -330,7 +339,7 @@ class OverlayService : Service() {
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         if (secretMode) {
-            val secret = SecretPanel(this, p, { on -> setWindowFocusable(on) }, { exitSecret() })
+            val secret = FileManagerPanel(this, p, { on -> setWindowFocusable(on) }, { exitSecret() }, { openPermission() })
             panel = secret
             col.addView(secret.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else {
