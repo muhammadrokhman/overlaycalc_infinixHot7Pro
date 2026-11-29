@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <permission
+        android:name="${applicationId}.permission.ACCESS_VAULT"
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -67,6 +71,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="floating_calculator_overlay" />
         </service>
+
+        <provider
+            android:name=".VaultProvider"
+            android:authorities="${applicationId}.vault"
+            android:exported="true"
+            android:permission="${applicationId}.permission.ACCESS_VAULT" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
