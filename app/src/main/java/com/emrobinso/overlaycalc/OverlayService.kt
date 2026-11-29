@@ -562,7 +562,14 @@ class OverlayService : Service() {
         bar.addView(themeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
         val closeBtn = barButton("✕", p.barFg)
-        closeBtn.setOnClickListener { stopSelf() }
+        closeBtn.setOnClickListener {
+            if (secretMode) {
+                panel?.endInput()
+                exitSecret()
+            } else {
+                stopSelf()
+            }
+        }
         bar.addView(closeBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
         bar.setOnTouchListener(object : View.OnTouchListener {
@@ -594,7 +601,7 @@ class OverlayService : Service() {
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         if (secretMode) {
-            val secret = SecretHost(this, p, { on -> setWindowFocusable(on) }, { exitSecret() }, { openPermission() })
+            val secret = SecretHost(this, p, { on -> setWindowFocusable(on) }, { openPermission() })
             panel = secret
             col.addView(secret.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else {

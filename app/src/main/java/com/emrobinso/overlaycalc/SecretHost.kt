@@ -19,7 +19,6 @@ class SecretHost(
     private val ctx: Context,
     private val p: Palette,
     setWindowFocusable: (Boolean) -> Unit,
-    private val onExit: () -> Unit,
     requestPermission: () -> Unit
 ) {
     private class Tab(val icon: String, val label: String, val content: View)
@@ -37,6 +36,7 @@ class SecretHost(
         Tab("📝", "Catatan", notes.view)
     )
     private var active = 0
+    private val history = ArrayList<Int>()
 
     private val content = FrameLayout(ctx)
     private val bar = LinearLayout(ctx)
@@ -49,10 +49,19 @@ class SecretHost(
 
     // ---------- delegasi ----------
 
-    fun handleBack(): Boolean = when (active) {
-        0 -> files.handleBack()
-        1 -> vault.handleBack()
-        else -> notes.handleBack()
+    fun handleBack(): Boolean {
+        val handled = when (active) {
+            0 -> files.handleBack()
+            1 -> vault.handleBack()
+            else -> notes.handleBack()
+        }
+        if (handled) return true
+        if (history.isNotEmpty()) {
+            val prev = history.removeAt(history.size - 1)
+            switchTo(prev)
+            return true
+        }
+        return false
     }
 
     fun endInput() {
@@ -71,6 +80,12 @@ class SecretHost(
 
     private fun select(i: Int) {
         if (i == active) return
+        history.add(active)
+        if (history.size > 10) history.removeAt(0)
+        switchTo(i)
+    }
+
+    private fun switchTo(i: Int) {
         when (active) {
             0 -> files.onHide()
             1 -> vault.onHide()
@@ -92,6 +107,17 @@ class SecretHost(
 
     private fun renderBar() {
         bar.removeAllViews()
+        val back = TextView(ctx)
+        back.text = "‹"
+        back.gravity = Gravity.CENTER
+        back.setTextColor(p.barFg)
+        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        back.isClickable = true
+        back.setOnClickListener {
+            endInput()
+            handleBack()
+        }
+        bar.addView(back, LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.MATCH_PARENT))
         for (i in tabs.indices) {
             val t = tabs[i]
             val isActive = i == active
@@ -127,18 +153,6 @@ class SecretHost(
             bar.addView(cell, lp)
         }
 
-        // tombol keluar (bukan tab)
-        val exit = TextView(ctx)
-        exit.text = "✕"
-        exit.gravity = Gravity.CENTER
-        exit.setTextColor(p.barFg)
-        exit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        exit.isClickable = true
-        exit.setOnClickListener {
-            endInput()
-            onExit()
-        }
-        bar.addView(exit, LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun build(): View {

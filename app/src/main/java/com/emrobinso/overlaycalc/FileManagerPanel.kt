@@ -400,7 +400,10 @@ class FileManagerPanel(
     private fun showViewer(f: File) {
         treeRoot?.visibility = View.GONE
         viewer.view.visibility = View.VISIBLE
-        viewer.open(f)
+        val sib = (f.parentFile?.listFiles() ?: emptyArray<File>())
+            .filter { it.isFile && (showHidden || !it.name.startsWith(".")) }
+            .sortedBy { it.name.lowercase() }
+        viewer.open(f, sib)
     }
 
     private fun hideViewer() {

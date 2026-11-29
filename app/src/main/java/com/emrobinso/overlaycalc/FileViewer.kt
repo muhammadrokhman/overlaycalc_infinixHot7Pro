@@ -16,6 +16,9 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -161,6 +164,17 @@ class FileViewer(
     private val body = FrameLayout(ctx)
 
     private var current: File? = null
+    private var list: List<File> = emptyList()
+    private var idx = 0
+    private var lastText = ""
+    private var lastInfo = ""
+    private var htmlMode = false
+    private var web: WebView? = null
+    private val navLabel = TextView(ctx)
+    private lateinit var prevBtn: TextView
+    private lateinit var nextBtn: TextView
+    private lateinit var copyBtn: TextView
+    private lateinit var htmlBtn: TextView
     private var token = 0
     private var disposed = false
 
@@ -174,8 +188,38 @@ class FileViewer(
 
     // ---------- API ----------
 
-    fun open(f: File) {
+    fun open(f: File, siblings: List<File> = emptyList()) {
+        val i = siblings.indexOf(f)
+        if (i >= 0) {
+            list = siblings
+            idx = i
+        } else {
+            list = listOf(f)
+            idx = 0
+        }
+        load(f)
+    }
+
+    private fun step(d: Int) {
+        val n = idx + d
+        if (n < 0 || n >= list.size) return
+        idx = n
+        load(list[n])
+    }
+
+    private fun updateNav() {
+        navLabel.text = "${idx + 1} / ${list.size}"
+        prevBtn.alpha = if (idx > 0) 1f else 0.35f
+        nextBtn.alpha = if (idx < list.size - 1) 1f else 0.35f
+    }
+
+    private fun load(f: File) {
         stopMedia()
+        htmlMode = false
+        lastText = ""
+        copyBtn.visibility = View.GONE
+        htmlBtn.visibility = View.GONE
+        updateNav()
         current = f
         titleView.text = f.name
         body.removeAllViews()
@@ -264,6 +308,28 @@ class FileViewer(
         }, chipLp())
         root.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
+        val nav = LinearLayout(ctx)
+        nav.orientation = LinearLayout.HORIZONTAL
+        nav.gravity = Gravity.CENTER_VERTICAL
+        prevBtn = chip("‹", false) { step(-1) }
+        nextBtn = chip("›", false) { step(1) }
+        navLabel.setTextColor(p.display)
+        navLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        navLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        navLabel.gravity = Gravity.CENTER
+        navLabel.minWidth = dp(54)
+        nav.addView(prevBtn, chipLp())
+        nav.addView(navLabel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        nav.addView(nextBtn, chipLp())
+        nav.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        copyBtn = chip("Salin", false) { copyText() }
+        copyBtn.visibility = View.GONE
+        nav.addView(copyBtn, chipLp())
+        htmlBtn = chip("🌐", false) { toggleHtml() }
+        htmlBtn.visibility = View.GONE
+        nav.addView(htmlBtn, chipLp())
+        root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         infoView.setTextColor(p.displaySub)
@@ -285,8 +351,60 @@ class FileViewer(
         body.addView(tv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    private fun showMono(text: String, info: String) {
+    private fun copyText() {
+        if (lastText.isEmpty()) return
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("teks", lastText))
+            infoView.text = "Tersalin ke clipboard (${lastText.length} karakter)"
+        } catch (e: Exception) {
+            infoView.text = "Gagal menyalin"
+        }
+    }
+
+    private fun toggleHtml() {
+        if (lastText.isEmpty()) return
+        htmlMode = !htmlMode
+        if (htmlMode) showHtml() else showMono(lastText, lastInfo, true)
+    }
+
+    private fun showHtml() {
+        val f = current ?: return
+        destroyWeb()
         body.removeAllViews()
+        val w = WebView(ctx)
+        w.settings.javaScriptEnabled = false
+        w.settings.allowFileAccess = true
+        w.settings.allowContentAccess = false
+        w.setBackgroundColor(0xFFFFFFFF.toInt())
+        val base = "file://" + (f.parentFile?.absolutePath ?: "") + "/"
+        w.loadDataWithBaseURL(base, lastText, "text/html", "UTF-8", null)
+        web = w
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        lp.setMargins(dp(2), dp(2), dp(2), dp(2))
+        body.addView(w, lp)
+        infoView.text = "Tampilan HTML (tanpa JavaScript) · 🌐 untuk kembali ke teks"
+    }
+
+    private fun destroyWeb() {
+        val w = web ?: return
+        web = null
+        try {
+            (w.parent as? ViewGroup)?.removeView(w)
+            w.stopLoading()
+            w.destroy()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun showMono(text: String, info: String, copyable: Boolean) {
+        destroyWeb()
+        body.removeAllViews()
+        lastText = if (copyable) text else ""
+        lastInfo = info
+        copyBtn.visibility = if (copyable) View.VISIBLE else View.GONE
+        val ext = current?.extension?.lowercase() ?: ""
+        htmlBtn.visibility = if (copyable && (ext == "html" || ext == "htm")) View.VISIBLE else View.GONE
         val sv = ScrollView(ctx)
         sv.background = round(p.digitBg, dp(10).toFloat())
         val tv = TextView(ctx)
@@ -364,6 +482,7 @@ class FileViewer(
                 }
             }
             val err = error
+            val canCopy = err == null && !binary && count > 0
             val text: String
             val info: String
             if (err != null) {
@@ -384,7 +503,7 @@ class FileViewer(
             }
             handler.post {
                 if (!disposed && my == token) {
-                    if (err != null) showMessage("Gagal membuka: $err") else showMono(text, info)
+                    if (err != null) showMessage("Gagal membuka: $err") else showMono(text, info, canCopy)
                 }
             }
         }.start()
@@ -454,7 +573,9 @@ class FileViewer(
             col.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             col.addView(vv, LinearLayout.LayoutParams(1, 1))
         } else {
-            col.addView(vv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            val box = FrameLayout(ctx)
+            box.addView(vv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+            col.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
 
         val ctl = LinearLayout(ctx)
@@ -529,6 +650,7 @@ class FileViewer(
     }
 
     private fun stopMedia() {
+        destroyWeb()
         val r = tick
         if (r != null) handler.removeCallbacks(r)
         tick = null

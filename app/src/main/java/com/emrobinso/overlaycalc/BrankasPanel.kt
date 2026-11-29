@@ -279,7 +279,7 @@ class BrankasPanel(
     private fun showViewer(f: File) {
         treeRoot?.visibility = View.GONE
         viewer.view.visibility = View.VISIBLE
-        viewer.open(f)
+        viewer.open(f, shown.map { it.file })
     }
 
     private fun hideViewer() {
