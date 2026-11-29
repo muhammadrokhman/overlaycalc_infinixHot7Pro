@@ -17,6 +17,9 @@ object Prefs {
     const val K_FAVS = "fm_favs"
     const val K_BK_GRID = "bk_grid"
     const val K_BK_SORT = "bk_sort"
+    const val K_MODE = "mode"
+    const val K_CLOCK = "clock_flags"
+    const val K_CLOCK24 = "clock_24"
 
     const val MODERN = 0
     const val PASTEL = 1
@@ -77,5 +80,16 @@ object Prefs {
 
     fun setFmShowHidden(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(K_FM_HIDDEN, v).apply()
+    }
+
+    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 2)
+    fun setMode(c: Context, v: Int) {
+        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 2)).apply()
+    }
+
+    fun clockFlags(c: Context): Int = sp(c).getInt(K_CLOCK, 255)
+    fun clock24(c: Context): Boolean = sp(c).getBoolean(K_CLOCK24, true)
+    fun setClock(c: Context, flags: Int, is24: Boolean) {
+        sp(c).edit().putInt(K_CLOCK, flags).putBoolean(K_CLOCK24, is24).apply()
     }
 }

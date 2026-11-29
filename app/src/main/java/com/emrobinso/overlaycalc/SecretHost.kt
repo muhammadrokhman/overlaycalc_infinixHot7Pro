@@ -20,7 +20,7 @@ class SecretHost(
     private val p: Palette,
     setWindowFocusable: (Boolean) -> Unit,
     requestPermission: () -> Unit
-) {
+) : Panel {
     private class Tab(val icon: String, val label: String, val content: View)
 
     private val density = ctx.resources.displayMetrics.density
@@ -41,7 +41,7 @@ class SecretHost(
     private val content = FrameLayout(ctx)
     private val bar = LinearLayout(ctx)
 
-    val view: View = build()
+    override val view: View = build()
 
     init {
         renderBar()
@@ -49,7 +49,7 @@ class SecretHost(
 
     // ---------- delegasi ----------
 
-    fun handleBack(): Boolean {
+    override fun handleBack(): Boolean {
         val handled = when (active) {
             0 -> files.handleBack()
             1 -> vault.handleBack()
@@ -64,13 +64,13 @@ class SecretHost(
         return false
     }
 
-    fun endInput() {
+    override fun endInput() {
         files.endInput()
         vault.endInput()
         notes.endInput()
     }
 
-    fun dispose() {
+    override fun dispose() {
         files.dispose()
         vault.dispose()
         notes.dispose()

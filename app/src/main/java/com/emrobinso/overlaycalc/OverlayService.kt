@@ -56,7 +56,7 @@ class OverlayService : Service() {
     private var builtTheme = -1
     private val handler = Handler(Looper.getMainLooper())
     private var secretMode = false
-    private var panel: SecretHost? = null
+    private var panel: Panel? = null
 
     // bubble
     private var calcVisible = true
@@ -544,12 +544,46 @@ class OverlayService : Service() {
         bar.background = round(p.barBg, corner * 0.7f)
         bar.setPadding(dp(12), 0, dp(4), 0)
 
-        val title = TextView(this)
-        title.text = "Kalkulator"
-        title.setTextColor(p.barFg)
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val modeNow = Prefs.mode(this)
+        if (secretMode) {
+            val title = TextView(this)
+            title.text = "🔒 Rahasia"
+            title.setTextColor(p.barFg)
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            title.gravity = Gravity.CENTER_VERTICAL
+            bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        } else {
+            val seg = LinearLayout(this)
+            seg.orientation = LinearLayout.HORIZONTAL
+            seg.gravity = Gravity.CENTER_VERTICAL
+            val names = arrayOf("Kalkulator", "Jam", "Klip")
+            val icons = arrayOf("🧮", "🕐", "📋")
+            for (i in 0..2) {
+                val on = i == modeNow
+                val tv = TextView(this)
+                tv.text = if (on) icons[i] + " " + names[i] else icons[i]
+                tv.gravity = Gravity.CENTER
+                tv.maxLines = 1
+                tv.setTextColor(if (on) p.opFg else p.barFg)
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 12f else 14f)
+                tv.setTypeface(Typeface.DEFAULT, if (on) Typeface.BOLD else Typeface.NORMAL)
+                tv.setPadding(dp(8), 0, dp(8), 0)
+                if (on) tv.background = round(p.opBg, dp(14).toFloat())
+                tv.isClickable = true
+                tv.setOnClickListener {
+                    if (Prefs.mode(this) != i) {
+                        panel?.endInput()
+                        Prefs.setMode(this, i)
+                        handler.post { rebuild() }
+                    }
+                }
+                val l = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28))
+                l.setMargins(dp(1), 0, dp(1), 0)
+                seg.addView(tv, l)
+            }
+            bar.addView(seg, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }
 
         val minBtn = barButton("–", p.barFg)
         minBtn.setOnClickListener { minimizeToBubble() }
@@ -604,6 +638,14 @@ class OverlayService : Service() {
             val secret = SecretHost(this, p, { on -> setWindowFocusable(on) }, { openPermission() })
             panel = secret
             col.addView(secret.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 1) {
+            val clock = ClockPanel(this, p)
+            panel = clock
+            col.addView(clock.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 2) {
+            val clip = ClipPanel(this, p) { on -> setWindowFocusable(on) }
+            panel = clip
+            col.addView(clip.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else {
         // display
         val disp = LinearLayout(this)
