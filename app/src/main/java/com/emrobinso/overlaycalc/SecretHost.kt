@@ -33,11 +33,13 @@ class SecretHost(
     private val files = FileManagerPanel(ctx, p, setWindowFocusable, requestPermission)
     private val vault = BrankasPanel(ctx, p, setWindowFocusable, requestPermission)
     private val notes = NotesPanel(ctx, p, setWindowFocusable)
+    private val sync = SyncPanel(ctx, p, setWindowFocusable)
 
     private val tabs = listOf(
         Tab("📁", "File", files.view),
         Tab("🔒", "Brankas", vault.view),
-        Tab("📝", "Catatan", notes.view)
+        Tab("📝", "Catatan", notes.view),
+        Tab("📡", "Sinkron", sync.view)
     )
     private var active = 0
     private val history = ArrayList<Int>()
@@ -49,6 +51,8 @@ class SecretHost(
 
     init {
         renderBar()
+        // permintaan masuk dari HP lain: pindah ke tab Sinkron supaya dialog persetujuan terlihat
+        sync.onAttention = { if (active != 3) select(3) }
     }
 
     // ---------- delegasi ----------
@@ -57,7 +61,8 @@ class SecretHost(
         val handled = when (active) {
             0 -> files.handleBack()
             1 -> vault.handleBack()
-            else -> notes.handleBack()
+            2 -> notes.handleBack()
+            else -> sync.handleBack()
         }
         if (handled) return true
         if (history.isNotEmpty()) {
@@ -72,12 +77,14 @@ class SecretHost(
         files.endInput()
         vault.endInput()
         notes.endInput()
+        sync.endInput()
     }
 
     override fun dispose() {
         files.dispose()
         vault.dispose()
         notes.dispose()
+        sync.dispose()
     }
 
     // ---------- tab ----------
@@ -93,12 +100,14 @@ class SecretHost(
         when (active) {
             0 -> files.onHide()
             1 -> vault.onHide()
-            else -> notes.onHide()
+            2 -> notes.onHide()
+            else -> sync.onHide()
         }
         tabs[active].content.visibility = View.GONE
         active = i
         tabs[active].content.visibility = View.VISIBLE
         if (active == 1) vault.refresh()
+        if (active == 3) sync.onShow()
         renderBar()
     }
 
