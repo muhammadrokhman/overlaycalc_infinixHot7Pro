@@ -688,13 +688,13 @@ class ClipPanel(
             } else {
                 card = convertView as LinearLayout
             }
+            val hot = c.file.name == activeName
             val t = card.getChildAt(0) as TextView
             val g = card.getChildAt(1) as TextView
             val m = card.getChildAt(2) as TextView
             g.text = c.tags.joinToString(" ") { "#$it" }
             g.setTextColor(if (hot) p.opFg else p.opBg)
             g.visibility = if (c.tags.isEmpty()) View.GONE else View.VISIBLE
-            val hot = c.file.name == activeName
             card.background = round(if (hot) p.opBg else p.digitBg, dp(12).toFloat())
             t.text = c.text.trim().ifEmpty { "(kosong)" }
             t.setTextColor(if (hot) p.opFg else p.digitFg)
