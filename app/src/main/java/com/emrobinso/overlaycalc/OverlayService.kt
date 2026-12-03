@@ -657,7 +657,7 @@ class OverlayService : Service() {
             panel = bat
             col.addView(bat.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
-            val clip = ClipPanel(this, p) { on -> setWindowFocusable(on) }
+            val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
             panel = clip
             col.addView(clip.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else {
