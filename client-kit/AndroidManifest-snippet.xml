@@ -1,0 +1,10 @@
+<!-- Tambahkan di AndroidManifest.xml aplikasi klien -->
+
+<!-- 1. Di luar <application>, sejajar dengan uses-permission lain -->
+<uses-permission android:name="com.emrobinso.overlaycalc.permission.ACCESS_VAULT" />
+
+<queries>
+    <provider android:authorities="com.emrobinso.overlaycalc.vault" />
+</queries>
+
+<!-- Tidak perlu izin storage. Tidak perlu INTERNET. -->

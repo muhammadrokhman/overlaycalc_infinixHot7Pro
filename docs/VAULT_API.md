@@ -1,5 +1,7 @@
 # API Brankas (VaultProvider)
 
+> Paket siap pakai untuk aplikasi klien (kelas `VaultClient.kt`, panduan keystore, `CLAUDE.md`) ada di folder `client-kit/`.
+
 Aplikasi Overlay Calc menyediakan ContentProvider untuk aplikasi lain **yang ditandatangani dengan keystore yang sama**
 (permission `signature`). Aplikasi lain tanpa tanda tangan yang sama ditolak sistem Android.
 
