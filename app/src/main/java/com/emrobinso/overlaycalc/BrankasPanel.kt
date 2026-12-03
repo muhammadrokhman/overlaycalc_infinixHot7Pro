@@ -32,7 +32,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import java.io.File
+import java.io.BufferedOutputStream
 import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import android.media.MediaMetadataRetriever
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,7 +61,7 @@ class BrankasPanel(
     private fun dp(v: Int): Int = (v * density).toInt()
     private val dateFmt = SimpleDateFormat("dd MMM yy HH:mm", Locale.getDefault())
 
-    private val sortLabels = arrayOf("Terbaru", "Terlama", "Nama ↑", "Nama ↓", "Ukuran ↓", "Ukuran ↑", "Sumber")
+    private val sortLabels = arrayOf("Terbaru", "Terlama", "Nama ↑", "Nama ↓", "Ukuran ↓", "Ukuran ↑", "Sumber", "Tipe")
     private val typeLabels = arrayOf("Semua", "Gambar", "Video", "Audio", "Dokumen", "Lainnya")
     private val imageExt = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic")
     private val videoExt = setOf("mp4", "mkv", "3gp", "webm", "mov", "avi")
@@ -85,6 +90,8 @@ class BrankasPanel(
     private var dupMode = false
     private var dupIndex: Map<String, Int> = emptyMap()
     private var trashMode = false
+    private var privacy = false
+    private var trashCount = 0
     private var query = ""
     private val selected = LinkedHashSet<String>()
     private var selecting = false
@@ -241,6 +248,11 @@ class BrankasPanel(
         } else {
             Vault.listAll(ctx)
         }
+        trashCount = if (trashMode) all.size else try {
+            VaultTrash.list(ctx).size
+        } catch (e: Exception) {
+            0
+        }
         val rels = all.map { it.rel }.toSet()
         selected.retainAll { it in rels }
         if (selected.isEmpty()) selecting = false
@@ -304,7 +316,8 @@ class BrankasPanel(
             3 -> l.sortedByDescending { it.file.name.lowercase() }
             4 -> l.sortedByDescending { it.size }
             5 -> l.sortedBy { it.size }
-            else -> l.sortedWith(compareBy<Vault.Entry>({ it.source.lowercase() }, { it.file.name.lowercase() }))
+            6 -> l.sortedWith(compareBy<Vault.Entry>({ it.source.lowercase() }, { it.file.name.lowercase() }))
+            else -> l.sortedWith(compareBy<Vault.Entry>({ typeOf(it.file) }, { it.file.name.lowercase() }))
         }
         shown = if (dupMode) {
             sorted.sortedWith(compareBy<Vault.Entry>({ dupIndex[it.rel] ?: 0 }, { it.addedAt }))
@@ -541,8 +554,46 @@ class BrankasPanel(
     }
 
     private fun askRename() {
-        val e = selectedEntries().firstOrNull() ?: return
-        showInput("Nama baru", e.file.name) { name -> doRename(e, name) }
+        val items = selectedEntries()
+        val e = items.firstOrNull() ?: return
+        if (items.size == 1) {
+            showInput("Nama baru", e.file.name) { name -> doRename(e, name) }
+        } else {
+            showInput("Pola nama ${items.size} file: {sumber} {tanggal} {no} {nama}", "{sumber}_{no}") { pat ->
+                doBulkRename(items, pat)
+            }
+        }
+    }
+
+    private fun doBulkRename(items: List<Vault.Entry>, pattern: String) {
+        if (pattern.isBlank()) {
+            setStatus("Pola kosong")
+            return
+        }
+        val ordered = items.sortedBy { it.addedAt }
+        val digits = maxOf(2, ordered.size.toString().length)
+        runOp("Mengganti nama") { onFile ->
+            var ok = 0
+            val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+            for ((i, e) in ordered.withIndex()) {
+                onFile(e.file.name)
+                val ext = if (e.file.extension.isEmpty()) "" else "." + e.file.extension
+                val base = pattern
+                    .replace("{sumber}", e.source)
+                    .replace("{tanggal}", fmt.format(Date(e.addedAt)))
+                    .replace("{no}", (i + 1).toString().padStart(digits, '0'))
+                    .replace("{nama}", e.file.nameWithoutExtension)
+                val name = Vault.sanitize(base + ext)
+                if (name == e.file.name) continue
+                val dst = FileOps.uniqueTarget(e.file.parentFile ?: continue, name)
+                val old = e.rel
+                if (e.file.renameTo(dst)) {
+                    Vault.rename(ctx, old, Vault.relOf(ctx, dst))
+                    ok++
+                }
+            }
+            "$ok dari ${ordered.size} file diganti nama"
+        }
     }
 
     private fun doRename(e: Vault.Entry, newName: String) {
@@ -688,6 +739,152 @@ class BrankasPanel(
         Prefs.setBkView(ctx, viewMode)
         grid.adapter = adapter
         refilter()
+    }
+
+    // ---------- fitur tambahan ----------
+
+    private fun mediaOf(f: File): Boolean = typeOf(f) in 1..3
+
+    private fun playAll() {
+        val first = shown.firstOrNull { mediaOf(it.file) }
+        if (first == null) {
+            setStatus("Tidak ada gambar, video, atau audio untuk diputar")
+            return
+        }
+        treeRoot?.visibility = View.GONE
+        viewer.view.visibility = View.VISIBLE
+        viewer.openAutoplay(first.file, shown.map { it.file })
+    }
+
+    private fun showStats() {
+        val names = arrayOf("", "Gambar", "Video", "Audio", "Dokumen", "Lainnya")
+        val cnt = IntArray(6)
+        val sz = LongArray(6)
+        var total = 0L
+        for (e in all) {
+            val t = typeOf(e.file)
+            cnt[t]++
+            sz[t] += e.size
+            total += e.size
+        }
+        val sb = StringBuilder()
+        sb.append("${all.size} file · ${FileOps.formatSize(total)}\n")
+        for (t in 1..5) if (cnt[t] > 0) sb.append("${names[t]}: ${cnt[t]} (${FileOps.formatSize(sz[t])})\n")
+        val bySource = all.groupBy { it.source }.map { Pair(it.key, it.value.sumOf { e -> e.size }) }
+            .sortedByDescending { it.second }.take(4)
+        if (bySource.isNotEmpty()) {
+            sb.append("Sumber terbesar: ")
+            sb.append(bySource.joinToString(", ") { "${it.first} ${FileOps.formatSize(it.second)}" })
+            sb.append("\n")
+        }
+        val favs = all.count { it.fav }
+        val tagged = all.count { it.tags.isNotEmpty() }
+        sb.append("★ $favs · bertag $tagged · Sampah $trashCount")
+        showInfo(sb.toString())
+    }
+
+    private fun showInfoFull() {
+        val e = selectedEntries().firstOrNull() ?: return
+        showInfoSelected()
+        val base = infoView?.text?.toString() ?: return
+        val tok = infoToken
+        infoView?.text = base + "\nMenghitung hash…"
+        try {
+            exec.execute {
+                val sb = StringBuilder()
+                val f = e.file
+                val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
+                sb.append("Tipe: ${mime ?: "tidak diketahui"}\n")
+                try {
+                    val t = typeOf(f)
+                    if (t == 1) {
+                        val o = BitmapFactory.Options()
+                        o.inJustDecodeBounds = true
+                        BitmapFactory.decodeFile(f.absolutePath, o)
+                        if (o.outWidth > 0) sb.append("Dimensi: ${o.outWidth}×${o.outHeight}\n")
+                    } else if (t == 2 || t == 3) {
+                        val mr = MediaMetadataRetriever()
+                        try {
+                            mr.setDataSource(f.absolutePath)
+                            val d = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                            if (d != null) {
+                                val s = d / 1000
+                                sb.append("Durasi: ${s / 60}:${(s % 60).toString().padStart(2, '0')}\n")
+                            }
+                            val w = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                            val h = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                            if (w != null && h != null) sb.append("Dimensi: $w×$h\n")
+                        } finally {
+                            mr.release()
+                        }
+                    }
+                } catch (ex: Exception) {
+                }
+                try {
+                    if (f.length() <= 300L * 1024 * 1024) sb.append("SHA-256: ${sha256(f)}") else sb.append("SHA-256 dilewati (file besar)")
+                } catch (ex: Exception) {
+                    sb.append("SHA-256 gagal")
+                }
+                handler.post {
+                    if (!disposed && tok == infoToken) infoView?.text = base + "\n" + sb.toString()
+                }
+            }
+        } catch (ex: Exception) {
+        }
+    }
+
+    private fun exportZip() {
+        if (!FileOps.hasStorageAccess(ctx)) {
+            setStatus("Butuh izin akses file untuk membuat ZIP. Ketuk lagi setelah memberi izin.")
+            requestPermission()
+            return
+        }
+        val items = selectedEntries()
+        if (items.isEmpty()) return
+        @Suppress("DEPRECATION")
+        val destDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Brankas")
+        runOp("Membuat ZIP") { onFile ->
+            destDir.mkdirs()
+            if (!destDir.isDirectory) throw IllegalStateException("Tidak bisa membuat ${destDir.absolutePath}")
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val zip = File(destDir, "brankas_$stamp.zip")
+            val used = HashSet<String>()
+            var n = 0
+            try {
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(zip))).use { zo ->
+                    val buf = ByteArray(64 * 1024)
+                    for (e in items) {
+                        if (cancel.get()) throw Cancelled()
+                        if (!e.file.isFile) continue
+                        onFile(e.file.name)
+                        var entryName = e.source + "/" + e.file.name
+                        var k = 1
+                        while (!used.add(entryName)) {
+                            entryName = e.source + "/" + e.file.nameWithoutExtension + "_" + k +
+                                (if (e.file.extension.isEmpty()) "" else "." + e.file.extension)
+                            k++
+                        }
+                        val ze = ZipEntry(entryName)
+                        ze.time = e.mtime
+                        zo.putNextEntry(ze)
+                        FileInputStream(e.file).use { input ->
+                            while (true) {
+                                if (cancel.get()) throw Cancelled()
+                                val r = input.read(buf)
+                                if (r < 0) break
+                                zo.write(buf, 0, r)
+                            }
+                        }
+                        zo.closeEntry()
+                        n++
+                    }
+                }
+            } catch (c: Cancelled) {
+                zip.delete()
+                throw c
+            }
+            "$n file → Download/Brankas/${zip.name} (${FileOps.formatSize(zip.length())})"
+        }
     }
 
     // ---------- duplikat ----------
@@ -925,12 +1122,14 @@ class BrankasPanel(
             add("Batal") { clearSelection() }
         } else if (selecting) {
             add("Info") { showInfoSelected() }
-            if (selected.size == 1) add("Nama") { askRename() }
+            if (selected.size == 1) add("Info+") { showInfoFull() }
+            add("Nama") { askRename() }
             add("🏷 Tag") { askTags() }
             add("📂 Koleksi") { askCollection() }
             add(if (selectedEntries().all { it.fav }) "☆ Lepas" else "★ Sematkan") { toggleFavSelected() }
             add("Keluarkan") { exportSelected(false) }
             add("Pindah keluar") { exportSelected(true) }
+            add("ZIP") { exportZip() }
             add("Bagikan") { shareSelected() }
             add("Hapus") { trashSelected() }
             add("Hapus aman") { askShred() }
@@ -970,8 +1169,16 @@ class BrankasPanel(
                 refilter()
             }
             add(if (query.isEmpty()) "🔍" else "🔍 \"$query\"") { showSearch() }
+            add("▶ Putar") { playAll() }
+            add("👁 Samar", privacy) {
+                privacy = !privacy
+                grid.adapter = adapter
+                refilter()
+                setStatus(if (privacy) "Mode samar: thumbnail dan nama disembunyikan" else "Mode samar dimatikan")
+            }
+            add("📊 Statistik") { showStats() }
             add("Duplikat") { scanDuplicates() }
-            add("🗑 Sampah") { setTrashMode(true) }
+            add("🗑 Sampah ($trashCount)") { setTrashMode(true) }
             add("↻") { refresh() }
         }
     }
@@ -1082,7 +1289,7 @@ class BrankasPanel(
         val t = typeOf(e.file)
         val key = e.file.absolutePath + "|" + e.mtime
         iv.tag = key
-        if (t == 1 || t == 2) {
+        if ((t == 1 || t == 2) && !privacy) {
             val c = cache.get(key)
             if (c != null) {
                 iv.setImageBitmap(c)
@@ -1225,7 +1432,16 @@ class BrankasPanel(
         return col
     }
 
-    private fun shortName(n: String): String = if (n.length > 6) n.substring(0, 5) + "…" else n
+    private fun dispName(n: String): String {
+        if (!privacy) return n
+        val dot = n.lastIndexOf('.')
+        return n.take(1) + "•••" + (if (dot > 0) n.substring(dot) else "")
+    }
+
+    private fun shortName(n: String): String {
+        val d = dispName(n)
+        return if (d.length > 6) d.substring(0, 5) + "…" else d
+    }
 
     private inner class ItemAdapter : BaseAdapter() {
         override fun getCount(): Int = rows.size
@@ -1267,7 +1483,7 @@ class BrankasPanel(
                 bindThumb(v.getChildAt(0) as FrameLayout, e, dp(gridThumbDp()), isSel)
                 val name = v.getChildAt(1) as TextView
                 val src = v.getChildAt(2) as TextView
-                name.text = if (small) shortName(e.file.name) else e.file.name
+                name.text = if (small) shortName(e.file.name) else dispName(e.file.name)
                 name.setTextColor(p.display)
                 src.text = e.source
                 src.setTextColor(p.displaySub)
@@ -1280,7 +1496,7 @@ class BrankasPanel(
             val name = col.getChildAt(0) as TextView
             val meta = col.getChildAt(1) as TextView
             val src = col.getChildAt(2) as TextView
-            name.text = e.file.name
+            name.text = dispName(e.file.name)
             name.setTextColor(p.display)
             val dg = dupIndex[e.rel]
             meta.text = FileOps.formatSize(e.size) + " · " + dateFmt.format(Date(e.addedAt)) +

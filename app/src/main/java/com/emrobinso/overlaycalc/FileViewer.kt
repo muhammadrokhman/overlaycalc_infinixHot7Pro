@@ -206,6 +206,12 @@ class FileViewer(
         load(f)
     }
 
+    /** Buka lalu langsung putar berurutan (gambar/video/audio berikutnya). */
+    fun openAutoplay(f: File, siblings: List<File>) {
+        autoPlay = true
+        open(f, siblings)
+    }
+
     private fun step(d: Int) {
         val n = idx + d
         if (n < 0 || n >= list.size) return
@@ -621,7 +627,10 @@ class FileViewer(
                         body.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                         iv.setBitmap(result)
                         infoView.text = "${FileOps.formatSize(f.length())} · $fw×$fh · cubit untuk zoom, ketuk 2× reset"
-                        if (autoPlay) handler.postDelayed(advanceRun, intervals[intervalIdx] * 1000L)
+                        if (autoPlay) {
+                            handler.removeCallbacks(advanceRun)
+                            handler.postDelayed(advanceRun, intervals[intervalIdx] * 1000L)
+                        }
                     }
                 }
             }

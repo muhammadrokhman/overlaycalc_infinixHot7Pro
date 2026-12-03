@@ -32,7 +32,7 @@ class SecretHost(
 
     private val files = FileManagerPanel(ctx, p, setWindowFocusable, requestPermission)
     private val vault = BrankasPanel(ctx, p, setWindowFocusable, requestPermission)
-    private val notes = NotesPanel(ctx, p, setWindowFocusable)
+    private val notes = ClipPanel(ctx, p, setWindowFocusable, "catatan", "📝", "Catatan", "catatan", true)
     private val sync = SyncPanel(ctx, p, setWindowFocusable)
 
     private val tabs = listOf(

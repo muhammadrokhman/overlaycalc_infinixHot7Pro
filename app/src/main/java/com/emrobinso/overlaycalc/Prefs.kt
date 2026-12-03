@@ -67,14 +67,14 @@ object Prefs {
     }
 
     fun bkGrid(c: Context): Boolean = sp(c).getBoolean(K_BK_GRID, false)
-    fun bkSort(c: Context): Int = sp(c).getInt(K_BK_SORT, 0).coerceIn(0, 6)
+    fun bkSort(c: Context): Int = sp(c).getInt(K_BK_SORT, 0).coerceIn(0, 7)
 
     fun setBkGrid(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(K_BK_GRID, v).apply()
     }
 
     fun setBkSort(c: Context, v: Int) {
-        sp(c).edit().putInt(K_BK_SORT, v.coerceIn(0, 6)).apply()
+        sp(c).edit().putInt(K_BK_SORT, v.coerceIn(0, 7)).apply()
     }
 
     fun setFmSort(c: Context, v: Int) {
