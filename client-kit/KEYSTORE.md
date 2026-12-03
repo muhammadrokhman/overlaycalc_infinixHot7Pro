@@ -72,7 +72,8 @@ SHA-256 di keluaran harus sama dengan nilai di atas. Jika berbeda, klien akan ga
 
 - `debug.keystore` bersifat publik di repo ini (sandi `android`). Itu cukup untuk pemakaian pribadi di HP sendiri,
   tetapi siapa pun yang memegang berkas ini bisa membuat APK yang lolos permission `signature`.
-  Jika repo ini bersifat privat, risikonya kecil.
+  **Per 3 Des 2026 repo ini bersifat PUBLIK**, jadi keystore ini terbuka untuk semua orang. Segera jadikan repo
+  privat (GitHub → Settings → Danger Zone → Change visibility), atau pakai keystore rilis sendiri (lihat di bawah).
 - Untuk pemakaian yang lebih serius, buat keystore rilis sendiri (simpan di GitHub Secrets, jangan di repo),
   tanda tangani Overlay Calc dan semua aplikasi klien dengan keystore itu. Perubahan keystore Overlay Calc
   mengharuskan uninstall sekali karena tanda tangan berubah.
