@@ -34,7 +34,8 @@ class ShareReceiverActivity : Activity() {
             finish()
             return
         }
-        Toast.makeText(this, "Menyimpan ke Brankas…", Toast.LENGTH_SHORT).show()
+        val maybePin = text != null && PinterestFetcher.findUrl(text) != null
+        Toast.makeText(this, if (maybePin) "Mengambil gambar pin…" else "Menyimpan ke Brankas…", Toast.LENGTH_SHORT).show()
         Thread {
             var ok = 0
             var fail = 0
@@ -64,21 +65,46 @@ class ShareReceiverActivity : Activity() {
                     fail++
                 }
             }
+            var pinMsg = ""
             if (text != null && text.isNotBlank()) {
-                try {
-                    val first = text.trim().lines().first().trim()
-                    val base = Vault.sanitize(if (first.length > 40) first.substring(0, 40) else first)
-                    val target = FileOps.uniqueTarget(dir, "$base.txt")
-                    target.writeText(text)
-                    Vault.record(this, Vault.relOf(this, target), label, pkg, now)
-                    ok++
-                } catch (e: Exception) {
-                    fail++
+                val pinUrl = PinterestFetcher.findUrl(text)
+                var done = false
+                if (pinUrl != null) {
+                    try {
+                        val pdir = Vault.sourceDir(this, "Pinterest")
+                        val r = PinterestFetcher.fetch(pinUrl, pdir)
+                        if (r != null) {
+                            val rel = Vault.relOf(this, r.file)
+                            Vault.record(this, rel, "Pinterest", "com.pinterest", now)
+                            VaultMeta.update(this, listOf(rel)) { a ->
+                                Attr2.addTag(a, "pinterest")
+                            }
+                            ok++
+                            done = true
+                            pinMsg = "Gambar pin Pinterest tersimpan"
+                        } else {
+                            pinMsg = "Gambar pin tidak bisa diambil, tautan disimpan sebagai teks"
+                        }
+                    } catch (e: Exception) {
+                        pinMsg = "Gambar pin tidak bisa diambil, tautan disimpan sebagai teks"
+                    }
+                }
+                if (!done) {
+                    try {
+                        val first = text.trim().lines().first().trim()
+                        val base = Vault.sanitize(if (first.length > 40) first.substring(0, 40) else first)
+                        val target = FileOps.uniqueTarget(dir, "$base.txt")
+                        target.writeText(text)
+                        Vault.record(this, Vault.relOf(this, target), label, pkg, now)
+                        ok++
+                    } catch (e: Exception) {
+                        fail++
+                    }
                 }
             }
             runOnUiThread {
                 val msg = if (fail == 0) {
-                    "$ok item disimpan ke Brankas · dari $label"
+                    if (pinMsg.isNotEmpty()) pinMsg else "$ok item disimpan ke Brankas · dari $label"
                 } else {
                     "$ok tersimpan, $fail gagal"
                 }
@@ -180,4 +206,10 @@ class ShareReceiverActivity : Activity() {
         }
         return Vault.sanitize(File(name).name)
     }
+}
+
+/** Helper kecil untuk menambah tag tanpa menimpa atribut lain. */
+object Attr2 {
+    fun addTag(a: VaultMeta.Attr, tag: String): VaultMeta.Attr =
+        if (a.tags.contains(tag)) a else VaultMeta.Attr(a.tags + tag, a.coll, a.fav)
 }
