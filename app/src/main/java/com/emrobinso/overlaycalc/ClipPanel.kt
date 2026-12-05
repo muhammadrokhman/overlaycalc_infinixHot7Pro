@@ -39,7 +39,7 @@ class ClipPanel(
     private val ctx: Context,
     private val p: Palette,
     private val setWindowFocusable: (Boolean) -> Unit,
-    dirName: String = "klip",
+    private val dirName: String = "klip",
     private val icon: String = "📋",
     private val label: String = "Klip",
     private val noun: String = "klip",
@@ -89,6 +89,25 @@ class ClipPanel(
 
     override val view: View = build()
 
+    private val changedReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: android.content.Intent?) {
+            if (disposed || i?.getStringExtra("dir") != dirName) return
+            if (editing == null) reload()
+        }
+    }
+
+    init {
+        try {
+            val f = android.content.IntentFilter(NotesTransfer.ACTION_CHANGED)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                ctx.registerReceiver(changedReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                ctx.registerReceiver(changedReceiver, f)
+            }
+        } catch (e: Exception) {
+        }
+    }
+
     fun onHide() {
         endInput()
     }
@@ -102,6 +121,10 @@ class ClipPanel(
 
     override fun dispose() {
         disposed = true
+        try {
+            ctx.unregisterReceiver(changedReceiver)
+        } catch (e: Exception) {
+        }
         saveCurrent()
         handler.removeCallbacksAndMessages(null)
         if (inputActive) {
@@ -552,6 +575,99 @@ class ClipPanel(
         }
     }
 
+    // ---------- ekspor / impor ----------
+
+    private fun showTransfer() {
+        hideBar()
+        barHost.visibility = View.VISIBLE
+        val scoped = tagFilter != null || query.isNotEmpty()
+        val src = if (scoped) shown else items
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val tag = if (scoped) "terfilter ${src.size}" else "semua ${src.size}"
+        row.addView(chip("Ekspor → Download ($tag)", true) { exportAsk(src, false) }, chipLp())
+        row.addView(chip("Ekspor → Bagikan", false) { exportAsk(src, true) }, chipLp())
+        row.addView(chip("Impor", false) {
+            hideBar()
+            try {
+                val i = android.content.Intent(ctx, NotesImportActivity::class.java)
+                i.putExtra("dir", dirName)
+                i.putExtra("label", label)
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+            } catch (e: Exception) {
+                flash("Gagal membuka impor")
+            }
+        }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        val sv = HorizontalScrollView(ctx)
+        sv.isHorizontalScrollBarEnabled = false
+        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        barHost.addView(sv)
+    }
+
+    private fun exportAsk(src: List<Clip>, share: Boolean) {
+        hideBar()
+        if (src.isEmpty()) {
+            flash("Tidak ada $noun untuk diekspor")
+            return
+        }
+        if (dirName != "catatan") {
+            doExport(src, share)
+            return
+        }
+        barHost.visibility = View.VISIBLE
+        val msg = TextView(ctx)
+        msg.text = "Ekspor keluar dari area privat? Berkas JSON tidak terenkripsi."
+        msg.setTextColor(p.displaySub)
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        msg.setPadding(dp(4), dp(2), dp(4), dp(2))
+        barHost.addView(msg)
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(chip("Lanjut ekspor", true) {
+            hideBar()
+            doExport(src, share)
+        }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        barHost.addView(row)
+    }
+
+    private fun doExport(src: List<Clip>, share: Boolean) {
+        try {
+            val notes = src.map {
+                NotesTransfer.Note(
+                    it.file.name.removeSuffix(".txt"), it.text, it.tags, it.pinned,
+                    it.file.name.removeSuffix(".txt").toLongOrNull() ?: it.mtime, it.mtime
+                )
+            }.sortedBy { it.createdAt }
+            val ver = try {
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+            val json = NotesTransfer.toJson(dirName, notes, ver)
+            if (share) {
+                if (json.length > 200_000) {
+                    flash("Terlalu besar untuk Bagikan, pakai Ekspor → Download")
+                    return
+                }
+                shareText(json)
+                return
+            }
+            @Suppress("DEPRECATION")
+            val out = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "OverlayCalc")
+            out.mkdirs()
+            if (!out.isDirectory) throw IllegalStateException("folder")
+            val f = File(out, "$dirName-${NotesTransfer.stamp()}.json")
+            f.writeText(json)
+            flash("${notes.size} $noun → Download/OverlayCalc/${f.name}")
+        } catch (e: Exception) {
+            flash("Ekspor gagal")
+        }
+    }
+
     private fun askClearAll() {
         hideBar()
         if (items.isEmpty()) return
@@ -650,6 +766,7 @@ class ClipPanel(
         head.addView(chip("📥 Ambil", true) { pasteFromClipboard() }, chipLp())
         head.addView(chip(if (query.isEmpty()) "🔍" else "🔍 …", query.isNotEmpty()) { showSearch() }, chipLp())
         head.addView(chip("✎", false) { openEditor(null) }, chipLp())
+        head.addView(chip("⇅", false) { showTransfer() }, chipLp())
         head.addView(chip("🗑", false) { askClearAll() }, chipLp())
         listPane.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
