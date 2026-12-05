@@ -514,16 +514,42 @@ class FileManagerPanel(
         }
     }
 
-    private fun copyToVault() {
+    private fun copyToVault() = toVault(false)
+
+    private fun askMoveToVault() {
+        val n = selected.size
+        showConfirm(
+            "Pindahkan $n item ke Brankas? File asli hilang dari lokasi semula, dan isi Brankas ikut hilang jika data aplikasi dihapus.",
+            "Pindahkan"
+        ) { toVault(true) }
+    }
+
+    /** Salin atau pindahkan ke Brankas, di folder sumber "File manager" (atribut sumber terisi). */
+    private fun toVault(move: Boolean) {
         val files = selected.map { File(it) }
-        runOp("Menyalin ke brankas") { onFile ->
+        val dest = Vault.sourceDir(ctx, "File manager")
+        val vaultRoot = vaultDir.canonicalPath
+        runOp(if (move) "Memindahkan ke brankas" else "Menyalin ke brankas") { onFile ->
             var n = 0
+            var skipped = 0
+            val now = System.currentTimeMillis()
             for (f in files) {
                 if (!f.exists()) continue
-                FileOps.copyTree(f, vaultDir, cancel, onFile)
+                if (f.canonicalPath.startsWith(vaultRoot)) {
+                    skipped++
+                    continue
+                }
+                val out = if (move) FileOps.moveTree(f, dest, cancel, onFile) else FileOps.copyTree(f, dest, cancel, onFile)
+                if (out.isFile) {
+                    try {
+                        Vault.record(ctx, Vault.relOf(ctx, out), "File manager", "", now)
+                    } catch (e: Exception) {
+                    }
+                }
                 n++
             }
-            "$n item disalin ke Brankas (memori internal aplikasi)"
+            val msg = "$n item ${if (move) "dipindahkan" else "disalin"} ke Brankas › File manager"
+            if (skipped > 0) "$msg ($skipped sudah di Brankas, dilewati)" else msg
         }
     }
 
@@ -777,7 +803,8 @@ class FileManagerPanel(
             add("Potong") { setClip(true) }
             add("Hapus") { askDelete() }
             if (selected.size == 1) add("Nama") { askRename() }
-            add("→ Brankas") { copyToVault() }
+            add("Salin → Brankas") { copyToVault() }
+            add("Pindah → Brankas") { askMoveToVault() }
             if (selected.any { File(it).isDirectory }) add(favLabel()) { toggleFavorites() }
             add("Info") { showInfoSelected() }
             add("Semua") { selectAll() }
