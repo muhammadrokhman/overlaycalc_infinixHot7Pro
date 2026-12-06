@@ -85,6 +85,7 @@ class BrankasPanel(
     private var sourceFilter: String? = null
     private var tagFilter: String? = null
     private var favOnly = false
+    var onShareFolder: ((File, String) -> Unit)? = null
     private var groupBy = 0
     private var groupValue: String? = null
     private var dupMode = false
@@ -1176,11 +1177,26 @@ class BrankasPanel(
                 refilter()
                 setStatus(if (privacy) "Mode samar: thumbnail dan nama disembunyikan" else "Mode samar dimatikan")
             }
+            add("🌐 Bagikan") { shareFolder() }
             add("📊 Statistik") { showStats() }
             add("Duplikat") { scanDuplicates() }
             add("🗑 Sampah ($trashCount)") { setTrashMode(true) }
             add("↻") { refresh() }
         }
+    }
+
+    private fun shareFolder() {
+        var d = Vault.dir(ctx)
+        var name = "Brankas"
+        val gv = groupValue
+        if (groupBy == 1 && gv != null && gv.isNotEmpty()) {
+            val sd = File(File(d, Vault.SHARED_DIR), Vault.sanitize(gv))
+            if (sd.isDirectory) {
+                d = sd
+                name = gv
+            }
+        }
+        onShareFolder?.invoke(d, name)
     }
 
     private fun build(): View {

@@ -132,6 +132,7 @@ class OverlayService : Service() {
         panel?.dispose()
         panel = null
         SyncServer.stop()
+        ShareServer.stop()
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(prefListener)
         handler.removeCallbacksAndMessages(null)
         cancelVibration()

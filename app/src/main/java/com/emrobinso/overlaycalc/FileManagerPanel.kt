@@ -78,6 +78,7 @@ class FileManagerPanel(
     private var visible: List<FmNode> = emptyList()
     private val selected = LinkedHashSet<String>()
     private var selecting = false
+    var onShareFolder: ((File) -> Unit)? = null
     private var currentDir: File? = null
     private var clip: List<File> = emptyList()
     private var clipCut = false
@@ -805,6 +806,10 @@ class FileManagerPanel(
             if (selected.size == 1) add("Nama") { askRename() }
             add("Salin → Brankas") { copyToVault() }
             add("Pindah → Brankas") { askMoveToVault() }
+            if (selected.size == 1 && File(selected.first()).isDirectory) {
+                val sd = File(selected.first())
+                add("🌐 Bagikan") { onShareFolder?.invoke(sd) }
+            }
             if (selected.any { File(it).isDirectory }) add(favLabel()) { toggleFavorites() }
             add("Info") { showInfoSelected() }
             add("Semua") { selectAll() }
@@ -813,6 +818,8 @@ class FileManagerPanel(
             add("Urut: ${sortLabels[sortMode]}") { cycleSort() }
             add(if (showHidden) "Tersembunyi: Ya" else "Tersembunyi: Tdk") { toggleHiddenFiles() }
             add("＋ Folder") { askNewFolder() }
+            val shareDir = currentDir
+            if (shareDir != null) add("🌐 Bagikan") { onShareFolder?.invoke(shareDir) }
             if (clip.isNotEmpty()) add("Tempel (${clip.size})") { paste() }
             add("↻") { refreshAll() }
             if (!hasStorageAccess()) add("Beri izin") { requestPermission() }

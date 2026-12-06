@@ -34,12 +34,14 @@ class SecretHost(
     private val vault = BrankasPanel(ctx, p, setWindowFocusable, requestPermission)
     private val notes = ClipPanel(ctx, p, setWindowFocusable, "catatan", "📝", "Catatan", "catatan", true)
     private val sync = SyncPanel(ctx, p, setWindowFocusable)
+    private val share = SharePanel(ctx, p)
 
     private val tabs = listOf(
         Tab("📁", "File", files.view),
         Tab("🔒", "Brankas", vault.view),
         Tab("📝", "Catatan", notes.view),
-        Tab("📡", "Sinkron", sync.view)
+        Tab("📡", "Sinkron", sync.view),
+        Tab("🌐", "Server", share.view)
     )
     private var active = 0
     private val history = ArrayList<Int>()
@@ -53,6 +55,15 @@ class SecretHost(
         renderBar()
         // permintaan masuk dari HP lain: pindah ke tab Sinkron supaya dialog persetujuan terlihat
         sync.onAttention = { if (active != 3) select(3) }
+        share.onAttention = { if (active != 4) select(4) }
+        files.onShareFolder = { d ->
+            share.offer(d, d.name.ifEmpty { d.absolutePath })
+            select(4)
+        }
+        vault.onShareFolder = { d, label ->
+            share.offer(d, label)
+            select(4)
+        }
     }
 
     // ---------- delegasi ----------
@@ -62,7 +73,8 @@ class SecretHost(
             0 -> files.handleBack()
             1 -> vault.handleBack()
             2 -> notes.handleBack()
-            else -> sync.handleBack()
+            3 -> sync.handleBack()
+            else -> share.handleBack()
         }
         if (handled) return true
         if (history.isNotEmpty()) {
@@ -78,6 +90,7 @@ class SecretHost(
         vault.endInput()
         notes.endInput()
         sync.endInput()
+        share.endInput()
     }
 
     override fun dispose() {
@@ -85,6 +98,8 @@ class SecretHost(
         vault.dispose()
         notes.dispose()
         sync.dispose()
+        share.dispose()
+        ShareServer.stop()
     }
 
     // ---------- tab ----------
@@ -101,13 +116,15 @@ class SecretHost(
             0 -> files.onHide()
             1 -> vault.onHide()
             2 -> notes.onHide()
-            else -> sync.onHide()
+            3 -> sync.onHide()
+            else -> share.onHide()
         }
         tabs[active].content.visibility = View.GONE
         active = i
         tabs[active].content.visibility = View.VISIBLE
         if (active == 1) vault.refresh()
         if (active == 3) sync.onShow()
+        if (active == 4) share.onShow()
         renderBar()
     }
 
