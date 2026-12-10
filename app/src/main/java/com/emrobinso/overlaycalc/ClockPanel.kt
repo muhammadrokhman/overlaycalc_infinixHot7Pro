@@ -13,8 +13,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 /** Mode Jam: jam realtime dengan milidetik, tiap bagian bisa diatur. */
@@ -53,6 +56,17 @@ class ClockPanel(
     private val presets = LinearLayout(ctx)
     private val cal = Calendar.getInstance()
 
+    // alarm
+    private var alarmMode = false
+    private val alarmBox = LinearLayout(ctx)
+    private val alarmScroll = ScrollView(ctx)
+    private val clockParts = ArrayList<View>()
+    private var setH = 7
+    private var setM = 0
+    private var setDaily = false
+    private var alarmNote = ""
+    private val alarmFmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
+
     private val loop = object : Runnable {
         override fun run() {
             if (!running) return
@@ -64,6 +78,10 @@ class ClockPanel(
     override val view: View = build()
 
     init {
+        val d = Calendar.getInstance()
+        d.add(Calendar.HOUR_OF_DAY, 1)
+        setH = d.get(Calendar.HOUR_OF_DAY)
+        setM = (d.get(Calendar.MINUTE) / 5) * 5
         renderChips()
         tick()
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -90,7 +108,13 @@ class ClockPanel(
         handler.removeCallbacks(loop)
     }
 
-    override fun handleBack(): Boolean = false
+    override fun handleBack(): Boolean {
+        if (alarmMode) {
+            closeAlarm()
+            return true
+        }
+        return false
+    }
     override fun endInput() {}
     override fun dispose() {
         stop()
@@ -212,6 +236,135 @@ class ClockPanel(
         }
     }
 
+    // ---------- alarm ----------
+
+    private fun openAlarm() {
+        alarmMode = true
+        for (v in clockParts) v.visibility = View.GONE
+        alarmScroll.visibility = View.VISIBLE
+        renderAlarm()
+    }
+
+    private fun closeAlarm() {
+        alarmMode = false
+        alarmScroll.visibility = View.GONE
+        for (v in clockParts) v.visibility = View.VISIBLE
+    }
+
+    private fun aText(t: String, size: Float, color: Int, bold: Boolean = false): TextView {
+        val tv = TextView(ctx)
+        tv.text = t
+        tv.setTextColor(color)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        if (bold) tv.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        tv.setPadding(dp(4), dp(2), dp(4), dp(2))
+        return tv
+    }
+
+    private fun aRow(vararg chips: TextView): View {
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        for (c in chips) row.addView(c, lp())
+        val sv = HorizontalScrollView(ctx)
+        sv.isHorizontalScrollBarEnabled = false
+        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return sv
+    }
+
+    private fun quick(label: String, minutes: Int, accent: Boolean): TextView = chip(label, accent) {
+        val at = System.currentTimeMillis() + minutes * 60_000L
+        Alarms.add(ctx, at, label, false)
+        alarmNote = "Alarm $label → ${alarmFmt.format(Date(at))}"
+        renderAlarm()
+    }
+
+    private fun notifOk(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33) return true
+        return ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun renderAlarm() {
+        alarmBox.removeAllViews()
+        alarmBox.addView(aRow(chip("← Jam", true) { closeAlarm() }))
+        alarmBox.addView(aText("⏰ Alarm", 15f, p.display, true))
+        if (!notifOk()) {
+            alarmBox.addView(aText("⚠ Izin notifikasi belum diberikan, alarm tidak akan terlihat/terdengar. Beri izin di aplikasi utama.", 11f, p.display))
+        }
+        if (alarmNote.isNotEmpty()) alarmBox.addView(aText(alarmNote, 11f, p.displaySub))
+
+        alarmBox.addView(aText("Dari sekarang:", 11f, p.displaySub))
+        alarmBox.addView(
+            aRow(
+                quick("+15 mnt", 15, false),
+                quick("+30 mnt", 30, false),
+                quick("+1 jam", 60, false),
+                quick("+5 jam", 300, true),
+                quick("+8 jam", 480, false)
+            )
+        )
+
+        alarmBox.addView(aText("Atur jam:", 11f, p.displaySub))
+        alarmBox.addView(aText(two(setH) + ":" + two(setM) + if (setDaily) "  · harian" else "", 22f, p.display, true))
+        alarmBox.addView(
+            aRow(
+                chip("Jam −", false) {
+                    setH = (setH + 23) % 24
+                    renderAlarm()
+                },
+                chip("Jam +", false) {
+                    setH = (setH + 1) % 24
+                    renderAlarm()
+                },
+                chip("Mnt −5", false) {
+                    setM = (setM + 55) % 60
+                    renderAlarm()
+                },
+                chip("Mnt +5", false) {
+                    setM = (setM + 5) % 60
+                    renderAlarm()
+                },
+                chip(if (setDaily) "Harian: Ya" else "Harian: Tdk", setDaily) {
+                    setDaily = !setDaily
+                    renderAlarm()
+                },
+                chip("Set alarm", true) {
+                    val at = Alarms.nextTimeOfDay(setH, setM)
+                    Alarms.add(ctx, at, two(setH) + ":" + two(setM), setDaily)
+                    alarmNote = "Alarm dipasang → ${alarmFmt.format(Date(at))}"
+                    renderAlarm()
+                }
+            )
+        )
+
+        val l = Alarms.list(ctx).sortedBy { it.at }
+        alarmBox.addView(aText(if (l.isEmpty()) "Belum ada alarm." else "Daftar alarm:", 11f, p.displaySub))
+        for (a in l) {
+            val whenText = if (a.daily) "Harian " + two(Calendar.getInstance().also { it.timeInMillis = a.at }.get(Calendar.HOUR_OF_DAY)) + ":" +
+                two(Calendar.getInstance().also { it.timeInMillis = a.at }.get(Calendar.MINUTE))
+            else alarmFmt.format(Date(a.at))
+            alarmBox.addView(
+                aText(
+                    whenText + (if (a.label.isNotEmpty() && a.label != whenText) " · ${a.label}" else "") + if (a.on) "" else " (mati)",
+                    13f, if (a.on) p.display else p.displaySub, a.on
+                )
+            )
+            alarmBox.addView(
+                aRow(
+                    chip(if (a.on) "Matikan" else "Hidupkan", false) {
+                        Alarms.setOn(ctx, a.id, !a.on)
+                        renderAlarm()
+                    },
+                    chip("Hapus", false) {
+                        Alarms.remove(ctx, a.id)
+                        renderAlarm()
+                    }
+                )
+            )
+        }
+    }
+
     // ---------- UI ----------
 
     private fun round(color: Int, radius: Float): GradientDrawable {
@@ -244,6 +397,7 @@ class ClockPanel(
 
     private fun renderChips() {
         presets.removeAllViews()
+        presets.addView(chip("⏰ Alarm", false) { openAlarm() }, lp())
         presets.addView(chip(if (on) "⏸ Nonaktifkan" else "▶ Aktifkan", on) { toggleOn() }, lp())
         presets.addView(chip("FPS: $fps", false) { cycleFps() }, lp())
         if (!on) presets.addView(chip("↻", false) { refreshOnce() }, lp())
@@ -298,6 +452,7 @@ class ClockPanel(
         dateView.maxLines = 2
         center.addView(dateView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(center, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        clockParts.add(center)
 
         noteView.gravity = Gravity.CENTER
         noteView.setTextColor(p.displaySub)
@@ -305,9 +460,20 @@ class ClockPanel(
         noteView.maxLines = 1
         updateNote()
         root.addView(noteView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        clockParts.add(noteView)
 
-        root.addView(scroller(presets), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
-        root.addView(scroller(toggles), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        val ps = scroller(presets)
+        val ts = scroller(toggles)
+        root.addView(ps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(ts, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        clockParts.add(ps)
+        clockParts.add(ts)
+
+        alarmBox.orientation = LinearLayout.VERTICAL
+        alarmBox.setPadding(dp(4), dp(4), dp(4), dp(4))
+        alarmScroll.addView(alarmBox, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        alarmScroll.visibility = View.GONE
+        root.addView(alarmScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
 }

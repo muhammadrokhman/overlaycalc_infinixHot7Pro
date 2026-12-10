@@ -1,6 +1,7 @@
 package com.emrobinso.overlaycalc
 
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -145,6 +146,22 @@ class SharePanel(
         return tv
     }
 
+    private fun link(text: String, url: String): TextView {
+        val tv = line(text, 14f, p.display, true, text.startsWith("http"))
+        tv.paintFlags = tv.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        tv.isClickable = true
+        tv.setOnClickListener {
+            try {
+                val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(ctx, "Tidak ada browser untuk membuka tautan", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        return tv
+    }
+
     private fun chipRow(vararg chips: TextView): View {
         val row = LinearLayout(ctx)
         row.orientation = LinearLayout.HORIZONTAL
@@ -179,11 +196,13 @@ class SharePanel(
         }
         box.addView(line(title, 15f, p.display, true))
         if (running) {
+            box.addView(link("🔗 Buka di browser (HP ini)", "http://127.0.0.1:${ShareServer.port}/"))
             val addrs = ShareServer.addresses()
             if (addrs.isEmpty()) {
                 box.addView(line("Tidak ada alamat jaringan. Sambungkan ke Wi-Fi atau nyalakan hotspot.", 12f, p.displaySub))
             } else {
-                for (a in addrs) box.addView(line(a, 14f, p.display, true, true))
+                box.addView(line("Alamat untuk perangkat lain (ketuk untuk membuka):", 11f, p.displaySub))
+                for (a in addrs) box.addView(link(a, a + "/"))
             }
             val left = ((ShareServer.deadline - System.currentTimeMillis()) / 60000L).coerceAtLeast(0)
             box.addView(line("Folder: ${ShareServer.rootLabel} · berhenti otomatis ±$left mnt bila tidak dipakai", 11f, p.displaySub))

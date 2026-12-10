@@ -1,7 +1,13 @@
 package com.emrobinso.overlaycalc
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.webkit.MimeTypeMap
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -35,7 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object ShareServer {
     const val PORT = 8088
     private const val IDLE_MS = 30 * 60 * 1000L
-    private const val MAX_CONN = 8
+    private const val MAX_CONN = 16
     private const val MAX_UPLOAD = 8L * 1024 * 1024 * 1024
     private const val MAX_LOG = 500
     private const val UPLOAD_DIR = "Masuk"
@@ -319,9 +325,23 @@ object ShareServer {
         changed()
     }
 
+    private fun isLocalIp(ip: String): Boolean {
+        try {
+            val ifs = NetworkInterface.getNetworkInterfaces()
+            while (ifs != null && ifs.hasMoreElements()) {
+                val en = ifs.nextElement().inetAddresses
+                while (en.hasMoreElements()) {
+                    if (en.nextElement().hostAddress == ip) return true
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return false
+    }
+
     private fun authorize(ip: String): Boolean {
         if (ip in blocked) return false
-        if (!approveNew || ip == "127.0.0.1" || ip == "::1" || ip in approved) return true
+        if (!approveNew || ip == "127.0.0.1" || ip == "::1" || ip in approved || isLocalIp(ip)) return true
         val d = denied[ip]
         if (d != null && System.currentTimeMillis() - d < 60_000L) return false
         var p: Pending? = null
@@ -425,6 +445,7 @@ object ShareServer {
             when {
                 req.method == "GET" && req.path == "/" -> serveList(outs, ip, base, req.query["p"] ?: "")
                 req.method == "GET" && req.path == "/f" -> serveFile(outs, ip, base, req)
+                req.method == "GET" && req.path == "/t" -> serveThumb(outs, ip, base, req)
                 req.method == "POST" && req.path == "/u" -> receive(ins, outs, ip, base, req)
                 else -> sendText(outs, 404, "Not Found", "Tidak ditemukan")
             }
@@ -464,7 +485,7 @@ object ShareServer {
         sb.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
         sb.append("Connection: close\r\n")
         sb.append("X-Content-Type-Options: nosniff\r\n")
-        sb.append("Cache-Control: no-store\r\n")
+        if (headers.none { it.first == "Cache-Control" }) sb.append("Cache-Control: no-store\r\n")
         for ((k, v) in headers) sb.append(k).append(": ").append(v).append("\r\n")
         sb.append("\r\n")
         outs.write(sb.toString().toByteArray(Charsets.ISO_8859_1))
@@ -483,6 +504,100 @@ object ShareServer {
         }
     }
 
+    private fun typeCode(f: File): Int {
+        if (f.isDirectory) return 0
+        return when (f.extension.lowercase()) {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp" -> 1
+            "mp4", "mkv", "3gp", "webm", "mov", "avi", "m4v" -> 2
+            "mp3", "m4a", "aac", "wav", "ogg", "flac", "opus" -> 3
+            "txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "rtf", "json", "xml", "html", "htm" -> 4
+            else -> 5
+        }
+    }
+
+    private val PAGE_JS = """
+var D=__DATA__,UPOK=__UP__;
+var st={v:0,so:0,ft:-1,ps:50,pg:0,q:''};
+try{var s0=JSON.parse(localStorage.getItem('ocv')||'{}');['v','so','ft','ps'].forEach(function(k){if(k in s0)st[k]=s0[k]})}catch(e){}
+function sv(){try{localStorage.setItem('ocv',JSON.stringify({v:st.v,so:st.so,ft:st.ft,ps:st.ps}))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function fz(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'}
+function pad(n){return n<10?'0'+n:''+n}
+function fd(t){var d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function lc(a,b){a=a.toLowerCase();b=b.toLowerCase();return a<b?-1:a>b?1:0}
+function cmp(a,b){
+ if(a.d!=b.d)return a.d?-1:1;
+ var r=0;
+ switch(st.so){
+  case 0:r=lc(a.n,b.n);break;
+  case 1:r=-lc(a.n,b.n);break;
+  case 2:r=b.m-a.m;break;
+  case 3:r=a.m-b.m;break;
+  case 4:r=b.s-a.s;break;
+  case 5:r=a.s-b.s;break;
+  default:r=(a.t-b.t)||lc(a.n,b.n)}
+ return r}
+var ICON=['\uD83D\uDCC1','\uD83D\uDDBC','\uD83C\uDFAC','\uD83C\uDFB5','\uD83D\uDCC4','\u25AB'];
+function href(it){return it.d?'/?p='+encodeURIComponent(it.r):'/f?p='+encodeURIComponent(it.r)}
+function render(){
+ var q=st.q.toLowerCase();
+ var L=D.filter(function(it){return (st.ft<0||it.t==st.ft)&&(!q||it.n.toLowerCase().indexOf(q)>=0)});
+ L.sort(cmp);
+ var n=L.length,ps=st.ps,pc=ps>0?Math.max(1,Math.ceil(n/ps)):1;
+ if(st.pg>=pc)st.pg=pc-1;if(st.pg<0)st.pg=0;
+ var P=ps>0?L.slice(st.pg*ps,(st.pg+1)*ps):L;
+ var box=$('list');box.innerHTML='';
+ var cols=st.v==1?3:st.v==2?5:0;
+ if(cols){box.className='grid';box.style.gridTemplateColumns='repeat('+cols+',1fr)'}else{box.className='';box.style.gridTemplateColumns=''}
+ if(!P.length){var e=document.createElement('p');e.textContent=n?'':'(kosong)';box.appendChild(e)}
+ P.forEach(function(it){
+  var a=document.createElement('a');a.href=href(it);
+  if(cols){
+   a.className='cell';
+   var th=document.createElement('div');th.className='th';
+   if(it.t==1||it.t==2){var im=document.createElement('img');im.loading='lazy';im.src='/t?p='+encodeURIComponent(it.r);
+    im.onerror=function(){th.textContent=ICON[it.t];im.remove()};th.appendChild(im)}else{th.textContent=ICON[it.t]}
+   a.appendChild(th);
+   var nm=document.createElement('div');nm.className='nm';nm.textContent=it.n;a.appendChild(nm);
+   box.appendChild(a)
+  }else{
+   var r=document.createElement('div');r.className='row';
+   a.textContent=ICON[it.t]+' '+it.n;r.appendChild(a);
+   var m=document.createElement('span');m.className='s';m.textContent=(it.d?'':fz(it.s)+'  ')+fd(it.m);r.appendChild(m);
+   if(!it.d){var dl=document.createElement('a');dl.href='/f?dl=1&p='+encodeURIComponent(it.r);dl.textContent=' \u2B07';r.appendChild(dl)}
+   box.appendChild(r)
+  }
+ });
+ $('pi').textContent=(n?('Hal '+(st.pg+1)+'/'+pc):'')+'  \u00B7  '+n+' item';
+ $('pgbar').style.display=(pc>1||n>25)?'flex':'none';
+ ['v0','v1','v2'].forEach(function(id,i){$(id).className=(st.v==i)?'on':''});
+}
+function go(p){st.pg=p;render();window.scrollTo(0,0)}
+function init(){
+ $('so').value=st.so;$('ft').value=st.ft;$('ps').value=st.ps;
+ $('q').oninput=function(){st.q=this.value;st.pg=0;render()};
+ $('so').onchange=function(){st.so=+this.value;st.pg=0;sv();render()};
+ $('ft').onchange=function(){st.ft=+this.value;st.pg=0;sv();render()};
+ $('ps').onchange=function(){st.ps=+this.value;st.pg=0;sv();render()};
+ $('v0').onclick=function(){st.v=0;st.pg=0;sv();render()};
+ $('v1').onclick=function(){st.v=1;st.pg=0;sv();render()};
+ $('v2').onclick=function(){st.v=2;st.pg=0;sv();render()};
+ $('p0').onclick=function(){go(0)};$('pp').onclick=function(){go(st.pg-1)};
+ $('pn').onclick=function(){go(st.pg+1)};$('pl').onclick=function(){go(1e9)};
+ if(UPOK){
+  var fi=$('fi'),dr=$('drop'),us=$('st');
+  function up(l,i){if(i>=l.length){setTimeout(function(){location.reload()},700);return}
+   var f=l[i],x=new XMLHttpRequest();x.open('POST','/u?name='+encodeURIComponent(f.name));
+   x.upload.onprogress=function(e){if(e.lengthComputable)us.textContent=f.name+' '+Math.round(e.loaded*100/e.total)+'%'};
+   x.onload=function(){us.textContent=f.name+': '+(x.status==200?'selesai':'gagal '+x.status);up(l,i+1)};
+   x.onerror=function(){us.textContent=f.name+': gagal';up(l,i+1)};x.send(f)}
+  fi.onchange=function(){up(fi.files,0)};
+  dr.ondragover=function(e){e.preventDefault()};dr.ondrop=function(e){e.preventDefault();up(e.dataTransfer.files,0)};
+ }
+ render()}
+init();
+"""
+
     private fun serveList(outs: OutputStream, ip: String, base: File, rel: String) {
         val dir = safe(base, rel)
         if (dir == null || !dir.isDirectory) {
@@ -492,15 +607,30 @@ object ShareServer {
         }
         val curRel = relOf(base, dir)
         val kids = dir.listFiles()?.toList() ?: emptyList()
-        val dirs = kids.filter { it.isDirectory }.sortedBy { it.name.lowercase() }
-        val files = kids.filter { it.isFile }.sortedBy { it.name.lowercase() }
-        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val arr = JSONArray()
+        for (f in kids) {
+            if (!f.isDirectory && !f.isFile) continue
+            val o = JSONObject()
+            o.put("n", f.name)
+            o.put("d", f.isDirectory)
+            o.put("s", if (f.isFile) f.length() else 0L)
+            o.put("m", f.lastModified())
+            o.put("t", typeCode(f))
+            o.put("r", relOf(base, f))
+            arr.put(o)
+        }
+        val data = arr.toString().replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
         val sb = StringBuilder()
         sb.append("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>")
         sb.append("<title>Berkas</title><style>")
-        sb.append("body{font:15px sans-serif;margin:16px;background:#fafafa;color:#222}a{color:#0b57d0;text-decoration:none}")
-        sb.append("table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #ddd}")
-        sb.append(".s{color:#777;white-space:nowrap;text-align:right}#drop{border:2px dashed #999;border-radius:8px;padding:14px;margin:12px 0}")
+        sb.append("body{font:15px sans-serif;margin:12px;background:#fafafa;color:#222}a{color:#0b57d0;text-decoration:none}")
+        sb.append(".bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.bar input,.bar select,.bar button,.pg button{font:14px sans-serif;padding:5px 8px}")
+        sb.append(".bar button.on{background:#0b57d0;color:#fff}.row{padding:6px 4px;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:baseline}")
+        sb.append(".row>a:first-child{flex:1;word-break:break-all}.s{color:#777;white-space:nowrap;font-size:13px}")
+        sb.append(".grid{display:grid;gap:8px}.cell{display:block;color:#222}.th{aspect-ratio:1;background:#e8e8e8;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:28px;overflow:hidden}")
+        sb.append(".th img{width:100%;height:100%;object-fit:cover}.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}")
+        sb.append(".pg{display:none;gap:8px;align-items:center;justify-content:center;margin:14px 0}")
+        sb.append("#drop{border:2px dashed #999;border-radius:8px;padding:12px;margin:10px 0}")
         sb.append("</style></head><body>")
         sb.append("<h3>").append(esc(rootLabel)).append(" / ").append(esc(curRel)).append("</h3>")
         if (curRel.isNotEmpty()) {
@@ -511,32 +641,16 @@ object ShareServer {
             sb.append("<div id=drop>Seret file ke sini, atau <input type=file id=fi multiple>")
             sb.append("<pre id=st></pre><small>File masuk ke folder &quot;$UPLOAD_DIR&quot;.</small></div>")
         }
-        sb.append("<table>")
-        for (d in dirs) {
-            val r = relOf(base, d)
-            sb.append("<tr><td>&#128193; <a href=\"/?p=").append(enc(r)).append("\">").append(esc(d.name)).append("</a></td><td class=s></td><td class=s></td></tr>")
-        }
-        for (f in files) {
-            val r = relOf(base, f)
-            sb.append("<tr><td><a href=\"/f?p=").append(enc(r)).append("\">").append(esc(f.name)).append("</a></td>")
-            sb.append("<td class=s>").append(esc(FileOps.formatSize(f.length()))).append("</td>")
-            sb.append("<td class=s><a href=\"/f?dl=1&p=").append(enc(r)).append("\">&#11015;</a> ")
-            sb.append(esc(fmt.format(Date(f.lastModified())))).append("</td></tr>")
-        }
-        if (dirs.isEmpty() && files.isEmpty()) sb.append("<tr><td>(kosong)</td></tr>")
-        sb.append("</table>")
-        if (allowUpload) {
-            sb.append("<script>")
-            sb.append("var fi=document.getElementById('fi'),dr=document.getElementById('drop'),st=document.getElementById('st');")
-            sb.append("function up(l,i){if(i>=l.length){setTimeout(function(){location.reload()},700);return}")
-            sb.append("var f=l[i],x=new XMLHttpRequest();x.open('POST','/u?name='+encodeURIComponent(f.name));")
-            sb.append("x.upload.onprogress=function(e){if(e.lengthComputable)st.textContent=f.name+' '+Math.round(e.loaded*100/e.total)+'%'};")
-            sb.append("x.onload=function(){st.textContent=f.name+': '+(x.status==200?'selesai':'gagal '+x.status);up(l,i+1)};")
-            sb.append("x.onerror=function(){st.textContent=f.name+': gagal';up(l,i+1)};x.send(f)}")
-            sb.append("fi.onchange=function(){up(fi.files,0)};")
-            sb.append("dr.ondragover=function(e){e.preventDefault()};dr.ondrop=function(e){e.preventDefault();up(e.dataTransfer.files,0)};")
-            sb.append("</script>")
-        }
+        sb.append("<div class=bar><input id=q placeholder='Cari nama…'>")
+        sb.append("<select id=ft><option value=-1>Semua tipe</option><option value=0>Folder</option><option value=1>Gambar</option>")
+        sb.append("<option value=2>Video</option><option value=3>Audio</option><option value=4>Dokumen</option><option value=5>Lainnya</option></select>")
+        sb.append("<select id=so><option value=0>Nama A-Z</option><option value=1>Nama Z-A</option><option value=2>Terbaru</option>")
+        sb.append("<option value=3>Terlama</option><option value=4>Terbesar</option><option value=5>Terkecil</option><option value=6>Tipe</option></select>")
+        sb.append("<button id=v0>&#9776;</button><button id=v1>&#9638;3</button><button id=v2>&#9638;5</button>")
+        sb.append("<select id=ps><option value=25>25/hal</option><option value=50>50/hal</option><option value=100>100/hal</option><option value=200>200/hal</option><option value=0>Semua</option></select></div>")
+        sb.append("<div id=list></div>")
+        sb.append("<div class=pg id=pgbar><button id=p0>&#9198;</button><button id=pp>&lsaquo;</button><span id=pi></span><button id=pn>&rsaquo;</button><button id=pl>&#9197;</button></div>")
+        sb.append("<script>").append(PAGE_JS.replace("__DATA__", data).replace("__UP__", if (allowUpload) "true" else "false")).append("</script>")
         sb.append("</body></html>")
         val b = sb.toString().toByteArray(Charsets.UTF_8)
         write(
@@ -544,10 +658,69 @@ object ShareServer {
             listOf(
                 "Content-Type" to "text/html; charset=utf-8",
                 "Content-Length" to b.size.toString(),
-                "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+                "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'"
             ), b
         )
         addLog(ip, "LIST", curRel.ifEmpty { "/" }, 0, "200")
+    }
+
+    private fun serveThumb(outs: OutputStream, ip: String, base: File, req: Req) {
+        val rel = req.query["p"] ?: ""
+        val f = safe(base, rel)
+        if (f == null || !f.isFile) {
+            sendText(outs, 404, "Not Found", "Tidak ada")
+            return
+        }
+        val code = typeCode(f)
+        var bmp: Bitmap? = null
+        try {
+            if (code == 1) {
+                val o = BitmapFactory.Options()
+                o.inJustDecodeBounds = true
+                BitmapFactory.decodeFile(f.path, o)
+                var sample = 1
+                while (o.outWidth / (sample * 2) >= 320 && o.outHeight / (sample * 2) >= 320) sample *= 2
+                val o2 = BitmapFactory.Options()
+                o2.inSampleSize = sample
+                bmp = BitmapFactory.decodeFile(f.path, o2)
+            } else if (code == 2) {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(f.path)
+                    bmp = r.getFrameAtTime(0)
+                } finally {
+                    try {
+                        r.release()
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            bmp = null
+        }
+        if (bmp == null) {
+            sendText(outs, 404, "Not Found", "Tanpa pratinjau")
+            return
+        }
+        var out = bmp
+        val m = maxOf(bmp.width, bmp.height)
+        if (m > 320) {
+            val sc = 320f / m
+            out = Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * sc).toInt()), maxOf(1, (bmp.height * sc).toInt()), true)
+            if (out !== bmp) bmp.recycle()
+        }
+        val bos = ByteArrayOutputStream()
+        out.compress(Bitmap.CompressFormat.JPEG, 75, bos)
+        out.recycle()
+        val bytes = bos.toByteArray()
+        write(
+            outs, 200, "OK",
+            listOf(
+                "Content-Type" to "image/jpeg",
+                "Content-Length" to bytes.size.toString(),
+                "Cache-Control" to "private, max-age=300"
+            ), bytes
+        )
     }
 
     private fun mimeOf(name: String): String {

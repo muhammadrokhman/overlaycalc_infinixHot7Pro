@@ -79,6 +79,13 @@ class BrankasPanel(
     private var all: List<Vault.Entry> = emptyList()
     private var shown: List<Vault.Entry> = emptyList()
     private var rows: List<Any> = emptyList()
+    private val pageSizes = intArrayOf(50, 100, 200, 0)
+    private var pageSize = Prefs.sp(ctx).getInt("bk_pagesize", 100).let { if (it in pageSizes) it else 100 }
+    private var page = 0
+    private var pageCount = 1
+    private var totalRows = 0
+    private var lastSig = ""
+    private val pager = LinearLayout(ctx)
     private var viewMode = Prefs.bkView(ctx)
     private var sortMode = Prefs.bkSort(ctx)
     private var typeFilter = 0
@@ -329,7 +336,7 @@ class BrankasPanel(
             sorted.filter { it.fav } + sorted.filter { !it.fav }
         }
 
-        rows = if (folderMode) {
+        val fullRows: List<Any> = if (folderMode) {
             val groups = LinkedHashMap<String, Int>()
             for (e in base) {
                 val k = groupKey(e)
@@ -340,6 +347,16 @@ class BrankasPanel(
         } else {
             shown
         }
+        val sig = listOf(query, typeFilter, sourceFilter, tagFilter, favOnly, groupBy, groupValue, sortMode, dupMode, trashMode).toString()
+        if (sig != lastSig) {
+            page = 0
+            lastSig = sig
+        }
+        totalRows = fullRows.size
+        pageCount = if (pageSize <= 0) 1 else maxOf(1, (totalRows + pageSize - 1) / pageSize)
+        if (page >= pageCount) page = pageCount - 1
+        if (page < 0) page = 0
+        rows = if (pageSize <= 0) fullRows else fullRows.subList(page * pageSize, minOf(totalRows, (page + 1) * pageSize))
 
         grid.numColumns = viewCols[viewMode]
         adapter.notifyDataSetChanged()
@@ -366,7 +383,40 @@ class BrankasPanel(
         }
         emptyText.visibility = if (empty) View.VISIBLE else View.GONE
         grid.visibility = if (empty) View.GONE else View.VISIBLE
+        updatePager()
         updateChrome()
+    }
+
+    private fun updatePager() {
+        pager.removeAllViews()
+        if (totalRows <= pageSizes[0]) {
+            pager.visibility = View.GONE
+            return
+        }
+        pager.visibility = View.VISIBLE
+        pager.addView(chip("⏮", false) { goPage(0) }, chipLp())
+        pager.addView(chip("‹", false) { goPage(page - 1) }, chipLp())
+        pager.addView(chip("Hal ${page + 1}/$pageCount", true) { }, chipLp())
+        pager.addView(chip("›", false) { goPage(page + 1) }, chipLp())
+        pager.addView(chip("⏭", false) { goPage(pageCount - 1) }, chipLp())
+        pager.addView(chip(if (pageSize <= 0) "Semua/hal" else "$pageSize/hal", false) { cyclePageSize() }, chipLp())
+    }
+
+    private fun goPage(n: Int) {
+        val t = n.coerceIn(0, pageCount - 1)
+        if (t == page) return
+        page = t
+        refilter()
+        grid.setSelection(0)
+    }
+
+    private fun cyclePageSize() {
+        val i = pageSizes.indexOf(pageSize)
+        pageSize = pageSizes[(i + 1) % pageSizes.size]
+        Prefs.sp(ctx).edit().putInt("bk_pagesize", pageSize).apply()
+        page = 0
+        refilter()
+        grid.setSelection(0)
     }
 
     private fun selectedEntries(): List<Vault.Entry> = all.filter { it.rel in selected }
@@ -1243,6 +1293,11 @@ class BrankasPanel(
             true
         }
         root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        pager.orientation = LinearLayout.HORIZONTAL
+        pager.gravity = Gravity.CENTER
+        pager.visibility = View.GONE
+        root.addView(pager, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         status.gravity = Gravity.CENTER
         status.setTextColor(p.displaySub)
