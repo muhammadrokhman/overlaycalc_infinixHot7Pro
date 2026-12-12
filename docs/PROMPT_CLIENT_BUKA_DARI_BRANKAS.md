@@ -15,9 +15,16 @@ KONTEKS API (ContentProvider milik Overlay Calc)
   com.emrobinso.overlaycalc.permission.ACCESS_VAULT
 - Daftar:  content://com.emrobinso.overlaycalc.vault/files
   Parameter query opsional: type (image|video|audio|doc|other), source, q (cari nama),
-  tag, collection, favorite=1, sort (name|size|added|modified|source, tambah akhiran _desc), limit.
+  tag, collection, month (yyyy-MM), favorite=1, favorites_first=1,
+  sort (name|size|added|modified|source|type, tambah akhiran _desc),
+  limit (ukuran halaman) dan offset (paginasi). Total hasil: cursor.extras.getInt("total").
 - Kolom: _id, name, rel_path, size, modified, added_at, source, package, mime, uri,
-  tags (dipisah koma), collection, favorite (0/1).
+  tags (dipisah koma), collection, favorite (0/1), type, thumb_uri (thumbnail JPEG siap baca,
+  untuk gambar, video, dan sampul audio; kosong untuk dokumen).
+- Nilai filter beserta jumlahnya: contentResolver.call(base, "facets", null, null) dengan kunci
+  source_names/source_counts, collection_*, tag_*, type_*, month_*, favorite_count.
+- Thumbnail: baca thumb_uri dengan openInputStream lalu BitmapFactory (?size=128|256|512), atau
+  contentResolver.loadThumbnail(uri, Size(256,256), null) di Android 10+. Jangan decode video/gambar penuh.
 - Baca/tulis lewat ContentResolver pada kolom "uri": openInputStream, openOutputStream(uri,"wt"),
   openFileDescriptor(uri,"rw"). Ubah nama/atribut: update dengan ContentValues
   ("name", "tags", "collection", "favorite"). Hapus: delete.
@@ -43,10 +50,18 @@ YANG HARUS DIBUAT
                         val tags: List<String>, val collection: String, val favorite: Boolean)
 
 3. Dialog (Compose atau View, ikuti gaya aplikasi ini):
-   - Daftar/grid (ganti dengan tombol: daftar, grid 3, grid 5) dengan thumbnail untuk gambar dan video
-     (muat di background, cache LRU, sampling). Pada grid 5 tampilkan nama maksimal 6 karakter.
-   - Kotak cari, filter tipe, filter sumber (aplikasi pengirim), filter tag, filter koleksi,
-     tombol "Favorit saja", urutan (terbaru, nama, ukuran). File favorit tampil paling atas.
+   - Daftar/grid (ganti dengan tombol: daftar, grid 3, grid 5) dengan thumbnail untuk gambar, video,
+     dan sampul audio (pakai thumb_uri; muat di background, cache LRU). Pada grid 5 tampilkan nama
+     maksimal 6 karakter.
+   - Paginasi di sisi provider (limit + offset + total): bar "⏮ ‹ Hal n/N › ⏭" dan pilihan ukuran halaman
+     (50, 100, 200). Kembali ke halaman 1 saat filter, urutan, atau pencarian berubah. Jangan memuat
+     seluruh Brankas sekaligus.
+   - Kotak cari (parameter q), filter tipe, sumber (aplikasi pengirim), tag, koleksi, tombol "Favorit saja".
+     Isi chip filter dari call("facets") berikut jumlahnya.
+   - Urutan: terbaru, terlama, nama A-Z/Z-A, terbesar/terkecil, sumber, tipe. Opsi favorit di atas
+     (favorites_first=1).
+   - Tampilan folder virtual: kelompokkan menurut Sumber, Bulan, atau Koleksi (dari facets); ketuk folder
+     untuk membuka isinya dengan query source, month, atau collection, lengkap dengan tombol kembali.
    - Pilih ganda dengan tombol "Buka (N)" jika multiple = true.
    - Tampilkan nama, ukuran, tanggal, sumber, tag, dan koleksi di tiap baris.
    - Segarkan otomatis lewat ContentObserver pada URI daftar.

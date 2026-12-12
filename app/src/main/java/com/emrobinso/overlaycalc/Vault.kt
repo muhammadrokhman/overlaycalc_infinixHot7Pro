@@ -95,6 +95,7 @@ object Vault {
         }
         if (changed) writeIndex(ctx, m)
         VaultMeta.remove(ctx, rels)
+        VaultThumbs.purgeAll(ctx, rels)
     }
 
     @Synchronized
@@ -106,6 +107,7 @@ object Vault {
             writeIndex(ctx, m)
         }
         VaultMeta.rename(ctx, oldRel, newRel)
+        VaultThumbs.purge(ctx, oldRel)
     }
 
     /** Folder tujuan untuk file yang dibagikan dari aplikasi [label]. */

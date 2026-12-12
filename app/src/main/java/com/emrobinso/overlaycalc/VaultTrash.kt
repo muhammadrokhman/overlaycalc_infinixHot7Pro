@@ -79,6 +79,7 @@ object VaultTrash {
             false
         }
         if (!ok) return false
+        VaultThumbs.purge(ctx, rel)
         val rows = readAll(ctx)
         rows.add(
             arrayOf(

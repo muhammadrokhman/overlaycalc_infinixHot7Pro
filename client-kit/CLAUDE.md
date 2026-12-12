@@ -13,9 +13,11 @@ Data gambar, video, audio, dan dokumen disimpan di "Brankas" Overlay Calc dan di
   sandi `android`). Jangan mengganti keystore, jangan membuat keystore baru.
 - Manifest wajib memuat `<uses-permission>` ACCESS_VAULT dan `<queries><provider ... /></queries>`.
 - Tidak boleh meminta izin storage untuk Brankas. Akses hanya lewat `ContentResolver`.
-- Kolom query: `_id, name, rel_path, size, modified, added_at, source, package, mime, uri, tags, collection, favorite`.
-  Parameter: `type` (image|video|audio|doc|other), `source`, `q`, `tag`, `collection`, `favorite=1`,
-  `sort` (name|size|added|modified|source, akhiran `_desc`), `limit`.
+- Kolom query: `_id, name, rel_path, size, modified, added_at, source, package, mime, uri, tags, collection, favorite, type, thumb_uri`.
+  Parameter: `type` (image|video|audio|doc|other), `source`, `q`, `tag`, `collection`, `month` (yyyy-MM), `favorite=1`,
+  `favorites_first=1`, `sort` (name|size|added|modified|source|type, akhiran `_desc`), `limit` dan `offset` (paginasi).
+  Jumlah total hasil ada di `cursor.extras.getInt("total")`. Nilai filter: `call("facets")`.
+- Pakai `VaultClient.page(VaultQuery)`, `facets()`, dan `thumbnailCached(file)`; jangan memuat seluruh Brankas sekaligus.
 - Baca/tulis lewat kolom `uri`: `openInputStream`, `openOutputStream(uri, "wt")`, `openFileDescriptor(uri, "rw")`.
   Tambah: `insert` (ContentValues `name`, opsional `source`). Ubah: `update` (`name`, `tags`, `collection`, `favorite`).
   Hapus: `delete`.

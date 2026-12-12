@@ -52,8 +52,7 @@ class ClockPanel(
     private val timeView = TextView(ctx)
     private val dateView = TextView(ctx)
     private val noteView = TextView(ctx)
-    private val toggles = LinearLayout(ctx)
-    private val presets = LinearLayout(ctx)
+    private val chips = ChipBar(ctx, 4, true)
     private val cal = Calendar.getInstance()
 
     // alarm
@@ -262,14 +261,9 @@ class ClockPanel(
     }
 
     private fun aRow(vararg chips: TextView): View {
-        val row = LinearLayout(ctx)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
-        for (c in chips) row.addView(c, lp())
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return sv
+        val bar = ChipBar(ctx)
+        for (c in chips) bar.addView(c, lp())
+        return bar
     }
 
     private fun quick(label: String, minutes: Int, accent: Boolean): TextView = chip(label, accent) {
@@ -396,37 +390,28 @@ class ClockPanel(
     }
 
     private fun renderChips() {
-        presets.removeAllViews()
-        presets.addView(chip("⏰ Alarm", false) { openAlarm() }, lp())
-        presets.addView(chip(if (on) "⏸ Nonaktifkan" else "▶ Aktifkan", on) { toggleOn() }, lp())
-        presets.addView(chip("FPS: $fps", false) { cycleFps() }, lp())
-        if (!on) presets.addView(chip("↻", false) { refreshOnce() }, lp())
-        presets.addView(chip("Salin", false) { copyNow() }, lp())
-        presets.addView(chip("Penuh", flags == ALL) { setFlags(ALL, true) }, lp())
-        presets.addView(chip("Tanpa jam", false) { setFlags((flags or M or S or MS) and H.inv()) }, lp())
-        presets.addView(chip("Tanpa jam & menit", false) { setFlags((flags or S or MS) and (H or M).inv()) }, lp())
-        presets.addView(chip("Tanpa ms", false) { setFlags((flags or H or M or S) and MS.inv()) }, lp())
-        presets.addView(chip("Jam:Menit", false) { setFlags((flags or H or M) and (S or MS).inv()) }, lp())
-        presets.addView(chip("Waktu saja", false) { setFlags(flags and (DAY_NAME or DAY or MONTH or YEAR).inv()) }, lp())
+        chips.removeAllViews()
+        chips.addView(chip("⏰ Alarm", false) { openAlarm() }, lp())
+        chips.addView(chip(if (on) "⏸ Nonaktifkan" else "▶ Aktifkan", on) { toggleOn() }, lp())
+        chips.addView(chip("FPS: $fps", false) { cycleFps() }, lp())
+        if (!on) chips.addView(chip("↻", false) { refreshOnce() }, lp())
+        chips.addView(chip("Salin", false) { copyNow() }, lp())
+        chips.addView(chip("Penuh", flags == ALL) { setFlags(ALL, true) }, lp())
+        chips.addView(chip("Tanpa jam", false) { setFlags((flags or M or S or MS) and H.inv()) }, lp())
+        chips.addView(chip("Tanpa jam & menit", false) { setFlags((flags or S or MS) and (H or M).inv()) }, lp())
+        chips.addView(chip("Tanpa ms", false) { setFlags((flags or H or M or S) and MS.inv()) }, lp())
+        chips.addView(chip("Jam:Menit", false) { setFlags((flags or H or M) and (S or MS).inv()) }, lp())
+        chips.addView(chip("Waktu saja", false) { setFlags(flags and (DAY_NAME or DAY or MONTH or YEAR).inv()) }, lp())
 
-        toggles.removeAllViews()
-        toggles.addView(chip("Jam", has(H)) { toggle(H) }, lp())
-        toggles.addView(chip("Menit", has(M)) { toggle(M) }, lp())
-        toggles.addView(chip("Detik", has(S)) { toggle(S) }, lp())
-        toggles.addView(chip("ms", has(MS)) { toggle(MS) }, lp())
-        toggles.addView(chip(if (is24) "24 jam" else "12 jam", false) { setFlags(flags, !is24) }, lp())
-        toggles.addView(chip("Hari", has(DAY_NAME)) { toggle(DAY_NAME) }, lp())
-        toggles.addView(chip("Tgl", has(DAY)) { toggle(DAY) }, lp())
-        toggles.addView(chip("Bulan", has(MONTH)) { toggle(MONTH) }, lp())
-        toggles.addView(chip("Tahun", has(YEAR)) { toggle(YEAR) }, lp())
-    }
-
-    private fun scroller(inner: LinearLayout): HorizontalScrollView {
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        inner.orientation = LinearLayout.HORIZONTAL
-        sv.addView(inner, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return sv
+        chips.addView(chip("Jam", has(H)) { toggle(H) }, lp())
+        chips.addView(chip("Menit", has(M)) { toggle(M) }, lp())
+        chips.addView(chip("Detik", has(S)) { toggle(S) }, lp())
+        chips.addView(chip("ms", has(MS)) { toggle(MS) }, lp())
+        chips.addView(chip(if (is24) "24 jam" else "12 jam", false) { setFlags(flags, !is24) }, lp())
+        chips.addView(chip("Hari", has(DAY_NAME)) { toggle(DAY_NAME) }, lp())
+        chips.addView(chip("Tgl", has(DAY)) { toggle(DAY) }, lp())
+        chips.addView(chip("Bulan", has(MONTH)) { toggle(MONTH) }, lp())
+        chips.addView(chip("Tahun", has(YEAR)) { toggle(YEAR) }, lp())
     }
 
     private fun build(): View {
@@ -462,12 +447,8 @@ class ClockPanel(
         root.addView(noteView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         clockParts.add(noteView)
 
-        val ps = scroller(presets)
-        val ts = scroller(toggles)
-        root.addView(ps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
-        root.addView(ts, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
-        clockParts.add(ps)
-        clockParts.add(ts)
+        root.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        clockParts.add(chips)
 
         alarmBox.orientation = LinearLayout.VERTICAL
         alarmBox.setPadding(dp(4), dp(4), dp(4), dp(4))

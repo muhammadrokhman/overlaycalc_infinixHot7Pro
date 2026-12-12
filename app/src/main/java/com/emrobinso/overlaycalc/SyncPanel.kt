@@ -67,7 +67,7 @@ class SyncPanel(
 
     // tampilan
     private val summaryView = TextView(ctx)
-    private val toolbar = LinearLayout(ctx)
+    private val toolbar = ChipBar(ctx)
     private val barHost = LinearLayout(ctx)
     private val homeBox = LinearLayout(ctx)
     private val homeScroll = ScrollView(ctx)
@@ -761,11 +761,7 @@ class SyncPanel(
         summaryView.setPadding(dp(4), 0, dp(4), 0)
         root.addView(summaryView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val scroll = HorizontalScrollView(ctx)
-        scroll.isHorizontalScrollBarEnabled = false
-        toolbar.orientation = LinearLayout.HORIZONTAL
-        scroll.addView(toolbar, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         barHost.orientation = LinearLayout.VERTICAL
         barHost.visibility = View.GONE

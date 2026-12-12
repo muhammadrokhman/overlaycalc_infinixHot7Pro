@@ -30,6 +30,12 @@ if (!vault.isAvailable()) { /* Overlay Calc belum terpasang atau tanda tangan be
 val videos = vault.list(type = "video", sort = "added_desc", limit = 50)   // di thread background
 val bmp = vault.loadThumbnail(videos[0].uri, 256)                          // thumbnail
 vault.openInputStream(videos[0].uri)?.use { /* baca */ }
+
+// Paginasi, filter, dan folder virtual (butuh Overlay Calc v2.9 ke atas)
+val page = vault.page(VaultQuery(type = "image", sort = "name", page = 0, pageSize = 50))
+// page.items, page.total, page.pageCount
+val facets = vault.facets()            // sumber, koleksi, tag, tipe, bulan beserta jumlahnya
+val th = vault.thumbnailCached(page.items[0], 256)   // thumbnail dari Brankas + cache LRU
 vault.overwrite(imageUri) { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out) }
 ```
 

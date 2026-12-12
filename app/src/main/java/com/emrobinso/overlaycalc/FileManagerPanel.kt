@@ -93,7 +93,7 @@ class FileManagerPanel(
     private val cancel = AtomicBoolean(false)
 
     private val pathView = TextView(ctx)
-    private val toolbar = LinearLayout(ctx)
+    private val toolbar = ChipBar(ctx)
     private val barHost = LinearLayout(ctx)
     private val list = ListView(ctx)
     private val status = TextView(ctx)
@@ -839,12 +839,7 @@ class FileManagerPanel(
         pathView.setPadding(dp(4), 0, dp(4), 0)
         root.addView(pathView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
 
-        // toolbar (geser horizontal)
-        val scroll = HorizontalScrollView(ctx)
-        scroll.isHorizontalScrollBarEnabled = false
-        toolbar.orientation = LinearLayout.HORIZONTAL
-        scroll.addView(toolbar, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // bar sebaris (input / konfirmasi / info)
         barHost.orientation = LinearLayout.VERTICAL

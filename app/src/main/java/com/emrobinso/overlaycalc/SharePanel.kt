@@ -163,14 +163,9 @@ class SharePanel(
     }
 
     private fun chipRow(vararg chips: TextView): View {
-        val row = LinearLayout(ctx)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
-        for (c in chips) row.addView(c, chipLp())
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return sv
+        val bar = ChipBar(ctx)
+        for (c in chips) bar.addView(c, chipLp())
+        return bar
     }
 
     private fun startNow() {

@@ -40,7 +40,7 @@ class VolumePanel(
     private val bigView = TextView(ctx)
     private val subView = TextView(ctx)
     private val seek = SeekBar(ctx)
-    private val streamRow = LinearLayout(ctx)
+    private val streamBar = ChipBar(ctx)
     private val noteView = TextView(ctx)
 
     private val loop = object : Runnable {
@@ -146,9 +146,9 @@ class VolumePanel(
     }
 
     private fun renderStreams() {
-        streamRow.removeAllViews()
+        streamBar.removeAllViews()
         for (i in names.indices) {
-            streamRow.addView(chip(names[i], i == sel) {
+            streamBar.addView(chip(names[i], i == sel) {
                 sel = i
                 noteView.text = ""
                 renderStreams()
@@ -157,19 +157,11 @@ class VolumePanel(
         }
     }
 
-    private fun scroller(inner: LinearLayout): HorizontalScrollView {
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        inner.orientation = LinearLayout.HORIZONTAL
-        sv.addView(inner, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return sv
-    }
-
     private fun build(): View {
         val root = LinearLayout(ctx)
         root.orientation = LinearLayout.VERTICAL
 
-        root.addView(scroller(streamRow), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+        root.addView(streamBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         bigView.gravity = Gravity.CENTER
         bigView.setTextColor(p.display)
@@ -211,12 +203,12 @@ class VolumePanel(
         noteView.maxLines = 2
         root.addView(noteView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val quick = LinearLayout(ctx)
+        val quick = ChipBar(ctx, 3, true)
         val marks = intArrayOf(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
         for (m in marks) {
             quick.addView(chip(if (m == 0) "Senyap" else "$m%", m in 10..40) { setPercent(m) }, lp())
         }
-        root.addView(scroller(quick), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+        root.addView(quick, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return root
     }
 }

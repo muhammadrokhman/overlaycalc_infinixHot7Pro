@@ -71,8 +71,7 @@ class ClipPanel(
     private var activeName: String? = null
     private var inputView: EditText? = null
     private val tagFile = File(ctx.filesDir, "$dirName.tags")
-    private val tagRow = LinearLayout(ctx)
-    private val tagScroll = HorizontalScrollView(ctx)
+    private val tagRow = ChipBar(ctx)
     private var editing: File? = null
     private var inputActive = false
     private var disposed = false
@@ -318,7 +317,7 @@ class ClipPanel(
         for (c in items) for (t in c.tags) counts[t] = (counts[t] ?: 0) + 1
         val tfNow = tagFilter
         if (tfNow != null && !counts.containsKey(tfNow)) tagFilter = null
-        tagScroll.visibility = View.VISIBLE
+        tagRow.visibility = View.VISIBLE
         tagRow.addView(chip("Urut: ${sortLabels[sortMode]}", false) {
             sortMode = (sortMode + 1) % sortLabels.size
             applyFilter()
@@ -543,10 +542,7 @@ class ClipPanel(
             reload()
         }, chipLp())
         row.addView(chip("Batal", false) { hideBar() }, chipLp())
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        barHost.addView(sv)
+        barHost.addView(ChipBar.fromRow(ctx, row))
     }
 
     private fun duplicate(c: Clip) {
@@ -601,10 +597,7 @@ class ClipPanel(
             }
         }, chipLp())
         row.addView(chip("Batal", false) { hideBar() }, chipLp())
-        val sv = HorizontalScrollView(ctx)
-        sv.isHorizontalScrollBarEnabled = false
-        sv.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        barHost.addView(sv)
+        barHost.addView(ChipBar.fromRow(ctx, row))
     }
 
     private fun exportAsk(src: List<Clip>, share: Boolean) {
@@ -770,11 +763,8 @@ class ClipPanel(
         head.addView(chip("🗑", false) { askClearAll() }, chipLp())
         listPane.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
-        tagScroll.isHorizontalScrollBarEnabled = false
-        tagRow.orientation = LinearLayout.HORIZONTAL
-        tagScroll.addView(tagRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        tagScroll.visibility = View.GONE
-        listPane.addView(tagScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        tagRow.visibility = View.GONE
+        listPane.addView(tagRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         emptyText.text = "Belum ada $noun.\nSalin teks di aplikasi lain, lalu ketuk 📥 Ambil.\nAtau ketuk ✎ untuk menulis."
         emptyText.gravity = Gravity.CENTER
@@ -840,10 +830,7 @@ class ClipPanel(
             }
         }, chipLp())
         eh.addView(chip("Hapus", false) { askDeleteCurrent() }, chipLp())
-        val ehScroll = HorizontalScrollView(ctx)
-        ehScroll.isHorizontalScrollBarEnabled = false
-        ehScroll.addView(eh, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        editPane.addView(ehScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        editPane.addView(ChipBar.fromRow(ctx, eh), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         editor.hint = "Tulis atau tempel teks…"
         editor.setHintTextColor(p.displaySub)

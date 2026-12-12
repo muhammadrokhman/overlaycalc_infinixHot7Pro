@@ -117,7 +117,7 @@ class BrankasPanel(
     private val exec = Executors.newFixedThreadPool(2)
 
     private val summaryView = TextView(ctx)
-    private val toolbar = LinearLayout(ctx)
+    private val toolbar = ChipBar(ctx)
     private val barHost = LinearLayout(ctx)
     private val grid = GridView(ctx)
     private val emptyText = TextView(ctx)
@@ -132,6 +132,7 @@ class BrankasPanel(
         Thread {
             try {
                 VaultTrash.purgeExpired(ctx)
+                VaultThumbs.pruneOrphans(ctx)
             } catch (e: Exception) {
             }
             handler.post {
@@ -1261,11 +1262,7 @@ class BrankasPanel(
         summaryView.setPadding(dp(4), 0, dp(4), 0)
         root.addView(summaryView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val scroll = HorizontalScrollView(ctx)
-        scroll.isHorizontalScrollBarEnabled = false
-        toolbar.orientation = LinearLayout.HORIZONTAL
-        scroll.addView(toolbar, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         barHost.orientation = LinearLayout.VERTICAL
         barHost.visibility = View.GONE
