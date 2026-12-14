@@ -36,7 +36,7 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
           cp app/build/outputs/apk/debug/app-debug.apk overlaycalc.apk
 
       - name: Error digest

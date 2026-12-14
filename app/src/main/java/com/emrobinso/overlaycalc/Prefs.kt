@@ -85,9 +85,9 @@ object Prefs {
         sp(c).edit().putBoolean(K_FM_HIDDEN, v).apply()
     }
 
-    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 4)
+    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 5)
     fun setMode(c: Context, v: Int) {
-        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 4)).apply()
+        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 5)).apply()
     }
 
     fun clockFlags(c: Context): Int = sp(c).getInt(K_CLOCK, 255)

@@ -556,8 +556,8 @@ class OverlayService : Service() {
             title.gravity = Gravity.CENTER_VERTICAL
             bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         } else {
-            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai")
-            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋")
+            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator")
+            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖")
             val n = names.size
             val seg = LinearLayout(this)
             seg.orientation = LinearLayout.HORIZONTAL
@@ -657,6 +657,10 @@ class OverlayService : Service() {
             val bat = BatteryPanel(this, p)
             panel = bat
             col.addView(bat.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 5) {
+            val claude = ClaudePanel(this, p, { on -> setWindowFocusable(on) })
+            panel = claude
+            col.addView(claude.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
             panel = clip
