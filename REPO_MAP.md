@@ -155,6 +155,57 @@ Format: L<baris> deklarasi.
   - L192 companion object
     - L194 fun fromRow(ctx: Context, row: LinearLayout, maxRows: Int = 2, exact: Boolean = false): ChipBar
 
+## app/src/main/java/com/emrobinso/overlaycalc/ClaudeData.kt (241 baris)
+- L7 data class ClaudeRecord( val idChat: String, val waktu: String, val giliran: Long, val tokenJawaban: Long, val tokenChat: Long, val saran: String )
+  - L17 fun sameKey(o: ClaudeRecord): Boolean
+- L20 class ClaudeSession(val start: Long, val records: List<ClaudeRecord>)
+- L24 enum class PasteState
+- L26 class ClaudePage(val page: Int, val pageCount: Int, val records: List<ClaudeRecord>)
+- L29 object ClaudeData
+  - L38 fun parse(text: String): ClaudeRecord?
+  - L55 private fun toRecord(m: Map<String, Any?>): ClaudeRecord?
+  - L71 fun state(clip: String?, saved: List<ClaudeRecord>): PasteState
+  - L78 private fun sorted(records: List<ClaudeRecord>): List<ClaudeRecord>
+  - L81 fun latest(records: List<ClaudeRecord>): ClaudeRecord?
+  - L84 fun sessions(records: List<ClaudeRecord>): List<ClaudeSession>
+  - L102 fun page(records: List<ClaudeRecord>, page: Int): ClaudePage
+  - L109 fun toJson(r: ClaudeRecord): String
+  - L114 private fun quote(s: String): String
+  - L127 private class JsonReader(val s: String, var pos: Int)
+    - L128 private fun peek(): Char
+    - L134 private fun expect(c: Char)
+    - L139 private fun eat(c: Char): Boolean
+    - L145 fun obj(depth: Int): Map<String, Any?>
+    - L158 private fun array(depth: Int): List<Any?>
+    - L169 private fun value(depth: Int): Any?
+    - L179 private fun string(): String
+    - L209 private fun literal(): Any?
+- L228 class ClaudeStore(private val file: File)
+  - L229 fun load(): List<ClaudeRecord>
+  - L233 fun add(r: ClaudeRecord): Boolean
+
+## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (335 baris)
+- L24 class ClaudePanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
+  - L94 private fun dp(v: Int): Int
+  - L96 private fun clipboard(): ClipboardManager
+  - L101 override fun handleBack(): Boolean
+  - L108 override fun endInput()
+  - L115 override fun dispose()
+  - L119 private fun stop()
+  - L124 private fun focus()
+  - L135 private fun scan()
+  - L147 private fun save(): Boolean
+  - L161 private fun updatePaste()
+  - L176 private fun round(color: Int, radius: Float): GradientDrawable
+  - L183 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L190 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
+  - L197 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L206 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L213 private fun render()
+  - L219 private fun renderMain()
+  - L264 private fun updateCountdown()
+  - L281 private fun renderHistory()
+
 ## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (916 baris)
 - L38 class ClipPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val dirName: String = ""…
   - L48 private class Clip(val file: File, val text: String, val mtime: Long, val allTags: List<String>)
@@ -407,7 +458,7 @@ Format: L<baris> deklarasi.
 - L8 class OverlayRoot(context: Context) : LinearLayout(context)
   - L11 override fun dispatchKeyEvent(event: KeyEvent): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (911 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (915 baris)
 - L38 class OverlayService : Service()
   - L40 companion object
   - L83 override fun onBind(intent: Intent?): IBinder?
@@ -443,16 +494,16 @@ Format: L<baris> deklarasi.
   - L495 private fun round(color: Int, radius: Float): GradientDrawable
   - L502 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
   - L521 private fun buildView()
-  - L770 private fun barButton(label: String, fg: Int): TextView
-  - L782 private fun press(k: String)
-  - L808 private fun trailingNumber(): String
-  - L814 private fun digit(d: String)
-  - L824 private fun dot()
-  - L836 private fun operator(op: String)
-  - L847 private fun percent()
-  - L852 private fun negate()
-  - L866 private fun equalsKey()
-  - L892 private fun refresh()
+  - L774 private fun barButton(label: String, fg: Int): TextView
+  - L786 private fun press(k: String)
+  - L812 private fun trailingNumber(): String
+  - L818 private fun digit(d: String)
+  - L828 private fun dot()
+  - L840 private fun operator(op: String)
+  - L851 private fun percent()
+  - L856 private fun negate()
+  - L870 private fun equalsKey()
+  - L896 private fun refresh()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Panel.kt (11 baris)
 - L6 interface Panel
@@ -833,6 +884,16 @@ Format: L<baris> deklarasi.
   - L142 private fun lp(): LinearLayout.LayoutParams
   - L148 private fun renderStreams()
   - L160 private fun build(): View
+
+## app/src/test/java/com/emrobinso/overlaycalc/ClaudeDataTest.kt (89 baris)
+- L11 class ClaudeDataTest
+  - L16 private fun rec(waktu: String, giliran: Long = 1, id: String = "")
+  - L20 fun parseIgnoresSurroundingText()
+  - L28 fun parseRejectsBadFields()
+  - L45 fun stateAndDuplicate()
+  - L55 fun storePersistsAndRejectsDuplicate()
+  - L65 fun sessionChangesAfterFiveHours()
+  - L79 fun pagination()
 
 ## client-kit/VaultClient.kt (326 baris)
 - L22 data class VaultFile( val uri: Uri, val name: String, val relPath: String, val mime: String, val size: Long, val modified: Long, val addedAt: Long, va…
