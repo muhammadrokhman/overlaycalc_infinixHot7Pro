@@ -206,52 +206,53 @@ Format: L<baris> deklarasi.
   - L264 private fun updateCountdown()
   - L281 private fun renderHistory()
 
-## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (916 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (951 baris)
 - L38 class ClipPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val dirName: String = ""…
-  - L48 private class Clip(val file: File, val text: String, val mtime: Long, val allTags: List<String>)
+  - L47 private class Clip(val file: File, val text: String, val mtime: Long, val allTags: List<String>, val ownTitle: String)
   - L56 private companion object
   - L62 private fun dp(v: Int): Int
-  - L110 fun onHide()
-  - L121 override fun dispose()
-  - L139 override fun handleBack(): Boolean
-  - L151 private fun beginInput()
-  - L165 override fun endInput()
-  - L180 private fun readTags(): MutableMap<String, List<String>>
-  - L196 private fun writeTags(m: Map<String, List<String>>)
-  - L207 private fun parseTags(raw: String): List<String>
-  - L214 private fun setTags(name: String, tags: List<String>)
-  - L220 private fun showTagInput(f: File)
-  - L270 private fun showSearch()
-  - L314 private fun renderTagRow()
-  - L337 private fun applyFilter()
-  - L366 private fun reload()
-  - L391 private fun newFile(): File
-  - L401 private fun clipboard(): ClipboardManager
-  - L404 private fun flash(msg: String)
-  - L411 private fun updateCount()
-  - L421 private fun copyClip(c: Clip)
-  - L431 private fun pasteFromClipboard()
-  - L462 private fun openEditor(file: File?)
-  - L483 private fun saveCurrent()
-  - L496 private fun saveAndClose()
-  - L506 private fun showActions(c: Clip)
-  - L548 private fun duplicate(c: Clip)
-  - L561 private fun shareText(text: String)
-  - L576 private fun showTransfer()
-  - L603 private fun exportAsk(src: List<Clip>, share: Boolean)
-  - L630 private fun doExport(src: List<Clip>, share: Boolean)
-  - L664 private fun askClearAll()
-  - L685 private fun askDeleteCurrent()
-  - L699 private fun round(color: Int, radius: Float): GradientDrawable
-  - L706 private fun chipLp(): LinearLayout.LayoutParams
-  - L712 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L727 private fun hideBar()
-  - L740 private fun build(): View
-  - L861 private inner class ClipAdapter : BaseAdapter()
-    - L862 override fun getCount(): Int
-    - L863 override fun getItem(position: Int): Any
-    - L864 override fun getItemId(position: Int): Long
-    - L866 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L112 fun onHide()
+  - L123 override fun dispose()
+  - L141 override fun handleBack(): Boolean
+  - L153 private fun beginInput()
+  - L167 override fun endInput()
+  - L183 private fun readTags(): MutableMap<String, List<String>>
+  - L199 private fun writeTags(m: Map<String, List<String>>)
+  - L210 private fun parseTags(raw: String): List<String>
+  - L217 private fun setTags(name: String, tags: List<String>)
+  - L223 private fun showTagInput(f: File)
+  - L273 private fun showSearch()
+  - L317 private fun renderTagRow()
+  - L340 private fun applyFilter()
+  - L369 private fun reload()
+  - L396 private fun newFile(): File
+  - L406 private fun clipboard(): ClipboardManager
+  - L409 private fun flash(msg: String)
+  - L416 private fun updateCount()
+  - L426 private fun copyClip(c: Clip)
+  - L436 private fun pasteFromClipboard()
+  - L467 private fun openEditor(file: File?)
+  - L491 private fun saveCurrent()
+  - L506 private fun setTitle(name: String, title: String)
+  - L513 private fun saveAndClose()
+  - L523 private fun showActions(c: Clip)
+  - L565 private fun duplicate(c: Clip)
+  - L579 private fun shareText(text: String)
+  - L594 private fun showTransfer()
+  - L621 private fun exportAsk(src: List<Clip>, share: Boolean)
+  - L648 private fun doExport(src: List<Clip>, share: Boolean)
+  - L682 private fun askClearAll()
+  - L703 private fun askDeleteCurrent()
+  - L717 private fun round(color: Int, radius: Float): GradientDrawable
+  - L724 private fun chipLp(): LinearLayout.LayoutParams
+  - L730 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L745 private fun hideBar()
+  - L758 private fun build(): View
+  - L901 private inner class ClipAdapter : BaseAdapter()
+    - L902 override fun getCount(): Int
+    - L903 override fun getItem(position: Int): Any
+    - L904 override fun getItemId(position: Int): Long
+    - L906 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ClockPanel.kt (460 baris)
 - L24 class ClockPanel( private val ctx: Context, private val p: Palette ) : Panel
@@ -288,9 +289,10 @@ Format: L<baris> deklarasi.
   - L392 private fun renderChips()
   - L417 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (37 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
-  - L16 fun seed(ctx: Context)
+  - L35 fun seedPrompt(ctx: Context)
+  - L47 fun seed(ctx: Context)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/FileManagerPanel.kt (985 baris)
 - L38 class FmNode( val file: File, val depth: Int, val isDir: Boolean, val size: Long, val mtime: Long, val title: String? = null, val isRoot: Boolean = fa…
@@ -433,32 +435,37 @@ Format: L<baris> deklarasi.
   - L157 private fun run(notes: List<NotesTransfer.Note>, merge: Boolean)
   - L173 private fun toast(m: String)
 
-## app/src/main/java/com/emrobinso/overlaycalc/NotesTransfer.kt (295 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/NotesTransfer.kt (343 baris)
 - L21 object NotesTransfer
-  - L29 class Note( val id: String, val text: String, val tags: List<String>, val pinned: Boolean, val createdAt: Long, val modifiedAt: Long )
-  - L38 class Preview(val total: Int, val duplicates: Int, val newTags: Int)
-  - L40 private fun iso(ms: Long): String
-  - L43 private fun parseIso(s: String, fallback: Long): Long
-  - L52 private fun tagFile(ctx: Context, dirName: String)
-  - L54 private fun readTagMap(ctx: Context, dirName: String): MutableMap<String, List<String>>
-  - L71 private fun writeTagMap(ctx: Context, dirName: String, m: Map<String, List<String>>)
-  - L77 private fun cleanTag(t: String): String
-  - L81 fun readBoard(ctx: Context, dirName: String): List<Note>
-  - L104 fun toJson(board: String, notes: List<Note>, versionName: String): String
-  - L129 class Parsed(val notes: List<Note>?, val error: String?, val board: String)
-  - L131 fun parse(json: String): Parsed
-  - L167 fun preview(ctx: Context, dirName: String, incoming: List<Note>): Preview
-  - L188 fun apply(ctx: Context, dirName: String, incoming: List<Note>, mergeTags: Boolean): Pair<Int, Int>
-  - L243 fun notifyChanged(ctx: Context, dirName: String)
-  - L254 fun readLimited(ins: InputStream): String?
-  - L269 fun fetchUrl(url: String): String
-  - L294 fun stamp(): String
+  - L29 class Note( val id: String, val text: String, val tags: List<String>, val pinned: Boolean, val createdAt: Long, val modifiedAt: Long, val title: Strin…
+  - L39 class Preview(val total: Int, val duplicates: Int, val newTags: Int)
+  - L41 private fun iso(ms: Long): String
+  - L44 private fun parseIso(s: String, fallback: Long): Long
+  - L53 private fun tagFile(ctx: Context, dirName: String)
+  - L55 private fun readTagMap(ctx: Context, dirName: String): MutableMap<String, List<String>>
+  - L72 private fun writeTagMap(ctx: Context, dirName: String, m: Map<String, List<String>>)
+  - L78 fun cleanTitle(t: String): String
+  - L82 fun defaultTitle(text: String): String
+  - L88 private fun titleFile(ctx: Context, dirName: String)
+  - L90 fun readTitles(ctx: Context, dirName: String): MutableMap<String, String>
+  - L107 fun writeTitles(ctx: Context, dirName: String, m: Map<String, String>)
+  - L116 private fun cleanTag(t: String): String
+  - L120 fun readBoard(ctx: Context, dirName: String): List<Note>
+  - L144 fun toJson(board: String, notes: List<Note>, versionName: String): String
+  - L169 class Parsed(val notes: List<Note>?, val error: String?, val board: String)
+  - L171 fun parse(json: String): Parsed
+  - L211 fun preview(ctx: Context, dirName: String, incoming: List<Note>): Preview
+  - L232 fun apply(ctx: Context, dirName: String, incoming: List<Note>, mergeTags: Boolean): Pair<Int, Int>
+  - L291 fun notifyChanged(ctx: Context, dirName: String)
+  - L302 fun readLimited(ins: InputStream): String?
+  - L317 fun fetchUrl(url: String): String
+  - L342 fun stamp(): String
 
 ## app/src/main/java/com/emrobinso/overlaycalc/OverlayRoot.kt (17 baris)
 - L8 class OverlayRoot(context: Context) : LinearLayout(context)
   - L11 override fun dispatchKeyEvent(event: KeyEvent): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (915 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (916 baris)
 - L38 class OverlayService : Service()
   - L40 companion object
   - L83 override fun onBind(intent: Intent?): IBinder?
@@ -494,16 +501,16 @@ Format: L<baris> deklarasi.
   - L495 private fun round(color: Int, radius: Float): GradientDrawable
   - L502 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
   - L521 private fun buildView()
-  - L774 private fun barButton(label: String, fg: Int): TextView
-  - L786 private fun press(k: String)
-  - L812 private fun trailingNumber(): String
-  - L818 private fun digit(d: String)
-  - L828 private fun dot()
-  - L840 private fun operator(op: String)
-  - L851 private fun percent()
-  - L856 private fun negate()
-  - L870 private fun equalsKey()
-  - L896 private fun refresh()
+  - L775 private fun barButton(label: String, fg: Int): TextView
+  - L787 private fun press(k: String)
+  - L813 private fun trailingNumber(): String
+  - L819 private fun digit(d: String)
+  - L829 private fun dot()
+  - L841 private fun operator(op: String)
+  - L852 private fun percent()
+  - L857 private fun negate()
+  - L871 private fun equalsKey()
+  - L897 private fun refresh()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Panel.kt (11 baris)
 - L6 interface Panel
