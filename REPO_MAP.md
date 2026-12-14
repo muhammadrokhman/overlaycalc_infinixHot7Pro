@@ -134,26 +134,26 @@ Format: L<baris> deklarasi.
     - L70 fun postfix(): Double
     - L79 fun number(): Double
 
-## app/src/main/java/com/emrobinso/overlaycalc/ChipBar.kt (203 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/ChipBar.kt (204 baris)
 - L17 class ChipBar(ctx: Context, private val maxRows: Int = 2, private val exact: Boolean = false) : HorizontalScrollView(ctx)
-  - L28 override fun addView(child: View)
-  - L32 override fun addView(child: View, index: Int)
-  - L36 override fun addView(child: View, params: ViewGroup.LayoutParams)
-  - L40 override fun addView(child: View, index: Int, params: ViewGroup.LayoutParams)
-  - L44 override fun addView(child: View, width: Int, height: Int)
-  - L48 override fun removeAllViews()
-  - L52 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int)
-  - L58 private class Flow(ctx: Context, private val maxRows: Int, private val exact: Boolean) : ViewGroup(ctx)
-    - L65 private fun rowsNeeded(limit: Int): Int
-    - L80 private fun minWidthFor(k: Int): Int
-    - L94 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int)
-    - L164 override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int)
-    - L184 override fun generateLayoutParams(attrs: android.util.AttributeSet?): LayoutParams
-    - L185 override fun generateDefaultLayoutParams(): LayoutParams
-    - L186 override fun generateLayoutParams(p: LayoutParams): LayoutParams
-    - L189 override fun checkLayoutParams(p: LayoutParams?): Boolean
-  - L192 companion object
-    - L194 fun fromRow(ctx: Context, row: LinearLayout, maxRows: Int = 2, exact: Boolean = false): ChipBar
+  - L29 override fun addView(child: View)
+  - L33 override fun addView(child: View, index: Int)
+  - L37 override fun addView(child: View, params: ViewGroup.LayoutParams)
+  - L41 override fun addView(child: View, index: Int, params: ViewGroup.LayoutParams)
+  - L45 override fun addView(child: View, width: Int, height: Int)
+  - L49 override fun removeAllViews()
+  - L53 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int)
+  - L59 private class Flow(ctx: Context, private val maxRows: Int, private val exact: Boolean) : ViewGroup(ctx)
+    - L66 private fun rowsNeeded(limit: Int): Int
+    - L81 private fun minWidthFor(k: Int): Int
+    - L95 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int)
+    - L165 override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int)
+    - L185 override fun generateLayoutParams(attrs: android.util.AttributeSet?): LayoutParams
+    - L186 override fun generateDefaultLayoutParams(): LayoutParams
+    - L187 override fun generateLayoutParams(p: LayoutParams): LayoutParams
+    - L190 override fun checkLayoutParams(p: LayoutParams?): Boolean
+  - L193 companion object
+    - L195 fun fromRow(ctx: Context, row: LinearLayout, maxRows: Int = 2, exact: Boolean = false): ChipBar
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ClaudeData.kt (241 baris)
 - L7 data class ClaudeRecord( val idChat: String, val waktu: String, val giliran: Long, val tokenJawaban: Long, val tokenChat: Long, val saran: String )
