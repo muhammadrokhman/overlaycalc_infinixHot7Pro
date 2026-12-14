@@ -42,10 +42,10 @@ class ClipPanel(
     private val dirName: String = "klip",
     private val icon: String = "📋",
     private val label: String = "Klip",
-    private val noun: String = "klip",
-    private val titled: Boolean = false
+    private val noun: String = "klip"
 ) : Panel {
-    private class Clip(val file: File, val text: String, val mtime: Long, val allTags: List<String>) {
+    private class Clip(val file: File, val text: String, val mtime: Long, val allTags: List<String>, val ownTitle: String) {
+        val title: String get() = ownTitle.ifEmpty { NotesTransfer.defaultTitle(text) }
         val pinned: Boolean get() = PIN in allTags
         val tags: List<String> get() = allTags.filter { it != PIN }
     }
@@ -84,6 +84,8 @@ class ClipPanel(
     private val list = ListView(ctx)
     private val countView = TextView(ctx)
     private val editor = EditText(ctx)
+    private val titleEdit = EditText(ctx)
+    private var editTarget: EditText = editor
     private val adapter = ClipAdapter()
 
     override val view: View = build()
@@ -153,7 +155,7 @@ class ClipPanel(
         inputActive = true
         setWindowFocusable(true)
         handler.postDelayed({
-            val target: EditText? = inputView ?: (if (editing != null) editor else null)
+            val target: EditText? = inputView ?: (if (editing != null) editTarget else null)
             if (inputActive && !disposed && target != null) {
                 target.requestFocus()
                 val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -171,6 +173,7 @@ class ClipPanel(
         } catch (e: Exception) {
         }
         editor.clearFocus()
+        titleEdit.clearFocus()
         inputView?.clearFocus()
         setWindowFocusable(false)
     }
@@ -339,11 +342,11 @@ class ClipPanel(
         val q = query.trim().lowercase()
         val filtered = items.filter { c ->
             (tf == null || tf in c.tags) &&
-                (q.isEmpty() || c.text.lowercase().contains(q) || c.tags.any { it.contains(q) })
+                (q.isEmpty() || c.text.lowercase().contains(q) || c.title.lowercase().contains(q) || c.tags.any { it.contains(q) })
         }
         val sorted = when (sortMode) {
             1 -> filtered.sortedBy { it.mtime }
-            2 -> filtered.sortedBy { it.text.trim().lineSequence().firstOrNull()?.lowercase() ?: "" }
+            2 -> filtered.sortedBy { it.title.lowercase() }
             3 -> filtered.sortedByDescending { it.text.length }
             else -> filtered.sortedByDescending { it.mtime }
         }
@@ -366,6 +369,7 @@ class ClipPanel(
     private fun reload() {
         val out = ArrayList<Clip>()
         val tagMap = readTags()
+        val titles = NotesTransfer.readTitles(ctx, dirName)
         val files = dir.listFiles()
         if (files != null) {
             for (f in files) {
@@ -375,7 +379,7 @@ class ClipPanel(
                 } catch (e: Exception) {
                     ""
                 }
-                out.add(Clip(f, t, f.lastModified(), tagMap[f.name] ?: emptyList()))
+                out.add(Clip(f, t, f.lastModified(), tagMap[f.name] ?: emptyList(), titles[f.name] ?: ""))
             }
         }
         items = out.sortedByDescending { it.mtime }
@@ -385,6 +389,7 @@ class ClipPanel(
             tagMap.keys.retainAll(names)
             writeTags(tagMap)
         }
+        if (titles.keys.retainAll(names)) NotesTransfer.writeTitles(ctx, dirName, titles)
         applyFilter()
     }
 
@@ -474,6 +479,9 @@ class ClipPanel(
         }
         editor.setText(text)
         editor.setSelection(text.length)
+        titleEdit.setText(NotesTransfer.readTitles(ctx, dirName)[f.name] ?: "")
+        titleEdit.hint = NotesTransfer.defaultTitle(text).ifEmpty { "Judul" }
+        editTarget = editor
         updateCount()
         listPane.visibility = View.GONE
         editPane.visibility = View.VISIBLE
@@ -483,14 +491,23 @@ class ClipPanel(
     private fun saveCurrent() {
         val f = editing ?: return
         val t = editor.text.toString()
+        val title = NotesTransfer.cleanTitle(titleEdit.text.toString())
         try {
-            if (t.isBlank()) {
+            if (t.isBlank() && title.isEmpty()) {
                 if (f.exists()) f.delete()
-            } else if (!f.exists() || f.readText() != t) {
-                f.writeText(t)
+            } else {
+                if (!f.exists() || f.readText() != t) f.writeText(t)
+                setTitle(f.name, title)
             }
         } catch (e: Exception) {
         }
+    }
+
+    private fun setTitle(name: String, title: String) {
+        val m = NotesTransfer.readTitles(ctx, dirName)
+        if ((m[name] ?: "") == title) return
+        if (title.isEmpty()) m.remove(name) else m[name] = title
+        NotesTransfer.writeTitles(ctx, dirName, m)
     }
 
     private fun saveAndClose() {
@@ -551,6 +568,7 @@ class ClipPanel(
             f.writeText(c.text)
             val tags = c.tags
             if (tags.isNotEmpty()) setTags(f.name, tags)
+            if (c.ownTitle.isNotEmpty()) setTitle(f.name, c.ownTitle)
             reload()
             flash("Diduplikat")
         } catch (e: Exception) {
@@ -632,7 +650,7 @@ class ClipPanel(
             val notes = src.map {
                 NotesTransfer.Note(
                     it.file.name.removeSuffix(".txt"), it.text, it.tags, it.pinned,
-                    it.file.name.removeSuffix(".txt").toLongOrNull() ?: it.mtime, it.mtime
+                    it.file.name.removeSuffix(".txt").toLongOrNull() ?: it.mtime, it.mtime, it.ownTitle
                 )
             }.sortedBy { it.createdAt }
             val ver = try {
@@ -832,6 +850,25 @@ class ClipPanel(
         eh.addView(chip("Hapus", false) { askDeleteCurrent() }, chipLp())
         editPane.addView(ChipBar.fromRow(ctx, eh), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        titleEdit.setHintTextColor(p.displaySub)
+        titleEdit.setTextColor(p.digitFg)
+        titleEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        titleEdit.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        titleEdit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        titleEdit.imeOptions = EditorInfo.IME_ACTION_DONE
+        titleEdit.setPadding(dp(10), 0, dp(10), 0)
+        titleEdit.background = round(p.digitBg, dp(10).toFloat())
+        titleEdit.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) {
+                editTarget = titleEdit
+                beginInput()
+            }
+            false
+        }
+        val titleLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34))
+        titleLp.setMargins(0, dp(2), 0, dp(4))
+        editPane.addView(titleEdit, titleLp)
+
         editor.hint = "Tulis atau tempel teks…"
         editor.setHintTextColor(p.displaySub)
         editor.setTextColor(p.digitFg)
@@ -842,7 +879,10 @@ class ClipPanel(
         editor.setPadding(dp(10), dp(8), dp(10), dp(8))
         editor.background = round(p.digitBg, dp(12).toFloat())
         editor.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) beginInput()
+            if (e.action == MotionEvent.ACTION_DOWN) {
+                editTarget = editor
+                beginInput()
+            }
             false
         }
         editPane.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -897,16 +937,11 @@ class ClipPanel(
             g.visibility = if (c.tags.isEmpty()) View.GONE else View.VISIBLE
             card.background = round(if (hot) p.opBg else p.digitBg, dp(12).toFloat())
             val body = c.text.trim().ifEmpty { "(kosong)" }
-            val shownText = (if (c.pinned) "📌 " else "") + body
-            if (titled) {
-                val sp = android.text.SpannableString(shownText)
-                val nl = shownText.indexOf('\n').let { if (it < 0) shownText.length else it }
-                sp.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sp.setSpan(android.text.style.RelativeSizeSpan(1.1f), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                t.text = sp
-            } else {
-                t.text = shownText
-            }
+            val head = (if (c.pinned) "📌 " else "") + c.title
+            val sp = android.text.SpannableString(if (head.isEmpty()) body else "$head\n$body")
+            sp.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, head.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(android.text.style.RelativeSizeSpan(1.1f), 0, head.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.text = sp
             t.setTextColor(if (hot) p.opFg else p.digitFg)
             m.text = dateFmt.format(Date(c.mtime)) + " · ${c.text.length} karakter"
             m.setTextColor(if (hot) p.opFg else p.displaySub)

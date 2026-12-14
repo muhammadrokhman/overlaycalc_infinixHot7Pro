@@ -662,6 +662,7 @@ class OverlayService : Service() {
             panel = claude
             col.addView(claude.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
+            DocsSeed.seedPrompt(this)
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
             panel = clip
             col.addView(clip.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))

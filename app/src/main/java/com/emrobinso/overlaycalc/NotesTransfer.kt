@@ -32,7 +32,8 @@ object NotesTransfer {
         val tags: List<String>,
         val pinned: Boolean,
         val createdAt: Long,
-        val modifiedAt: Long
+        val modifiedAt: Long,
+        val title: String = ""
     )
 
     class Preview(val total: Int, val duplicates: Int, val newTags: Int)
@@ -74,12 +75,51 @@ object NotesTransfer {
         tagFile(ctx, dirName).writeText(sb.toString())
     }
 
+    fun cleanTitle(t: String): String =
+        t.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ').trim().take(60)
+
+    /** Judul bawaan: kata pertama isi catatan. */
+    fun defaultTitle(text: String): String =
+        text.splitToSequence(' ', '\n', '\t', '\r')
+            .map { w -> w.trim { !it.isLetterOrDigit() }.toString() }
+            .firstOrNull { it.isNotEmpty() }
+            ?.take(40) ?: ""
+
+    private fun titleFile(ctx: Context, dirName: String) = File(ctx.filesDir, "$dirName.titles")
+
+    fun readTitles(ctx: Context, dirName: String): MutableMap<String, String> {
+        val m = LinkedHashMap<String, String>()
+        try {
+            val f = titleFile(ctx, dirName)
+            if (f.exists()) {
+                for (line in f.readLines()) {
+                    val k = line.indexOf('\t')
+                    if (k <= 0) continue
+                    val t = line.substring(k + 1).trim()
+                    if (t.isNotEmpty()) m[line.substring(0, k)] = t
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return m
+    }
+
+    fun writeTitles(ctx: Context, dirName: String, m: Map<String, String>) {
+        try {
+            val sb = StringBuilder()
+            for ((k, v) in m) if (v.isNotEmpty()) sb.append(k).append('\t').append(v).append('\n')
+            titleFile(ctx, dirName).writeText(sb.toString())
+        } catch (e: Exception) {
+        }
+    }
+
     private fun cleanTag(t: String): String =
         t.trim().trimStart('#').lowercase().replace(',', ' ').replace('\t', ' ').replace('\n', ' ').trim().take(30)
 
     /** Semua catatan papan [dirName] dari penyimpanan. */
     fun readBoard(ctx: Context, dirName: String): List<Note> {
         val tagMap = readTagMap(ctx, dirName)
+        val titles = readTitles(ctx, dirName)
         val out = ArrayList<Note>()
         val files = File(ctx.filesDir, dirName).listFiles() ?: return out
         for (f in files) {
@@ -94,7 +134,7 @@ object NotesTransfer {
             out.add(
                 Note(
                     stem, text, all.filter { it != PIN }, PIN in all,
-                    stem.toLongOrNull() ?: f.lastModified(), f.lastModified()
+                    stem.toLongOrNull() ?: f.lastModified(), f.lastModified(), titles[f.name] ?: ""
                 )
             )
         }
@@ -113,7 +153,7 @@ object NotesTransfer {
         for (n in notes) {
             val o = JSONObject()
             o.put("id", n.id)
-            o.put("title", n.text.trim().lines().firstOrNull()?.trim()?.take(60) ?: "")
+            o.put("title", n.title.ifEmpty { defaultTitle(n.text) })
             o.put("text", n.text)
             o.put("tags", JSONArray(n.tags))
             o.put("pinned", n.pinned)
@@ -151,10 +191,14 @@ object NotesTransfer {
                     }
                 }
                 val created = parseIso(o.optString("createdAt", ""), now)
+                // judul otomatis (termasuk format lama: baris pertama) tidak disimpan
+                val rawTitle = cleanTitle(o.optString("title", ""))
+                val firstLine = text.trim().lines().firstOrNull()?.trim()?.take(60)?.trim() ?: ""
+                val title = if (rawTitle == defaultTitle(text) || rawTitle == firstLine) "" else rawTitle
                 out.add(
                     Note(
                         o.optString("id", ""), text, tags, o.optBoolean("pinned", false),
-                        created, parseIso(o.optString("modifiedAt", ""), created)
+                        created, parseIso(o.optString("modifiedAt", ""), created), title
                     )
                 )
             }
@@ -189,6 +233,7 @@ object NotesTransfer {
         val dir = File(ctx.filesDir, dirName)
         dir.mkdirs()
         val tagMap = readTagMap(ctx, dirName)
+        val titles = readTitles(ctx, dirName)
         val byText = HashMap<String, File>()
         val files = dir.listFiles()
         if (files != null) {
@@ -207,6 +252,7 @@ object NotesTransfer {
             val have = byText[n.text]
             if (have != null) {
                 if (mergeTags) {
+                    if (n.title.isNotEmpty() && titles[have.name] == null) titles[have.name] = n.title
                     val cur = tagMap[have.name] ?: emptyList()
                     val plus = n.tags.filter { it !in cur }
                     if (plus.isNotEmpty()) {
@@ -232,10 +278,12 @@ object NotesTransfer {
             val all = ArrayList<String>(n.tags)
             if (n.pinned) all.add(PIN)
             if (all.isNotEmpty()) tagMap[f.name] = all
+            if (n.title.isNotEmpty()) titles[f.name] = n.title
             byText[n.text] = f
             added++
         }
         writeTagMap(ctx, dirName, tagMap)
+        writeTitles(ctx, dirName, titles)
         notifyChanged(ctx, dirName)
         return Pair(added, merged)
     }
