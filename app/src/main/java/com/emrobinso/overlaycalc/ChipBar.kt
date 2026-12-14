@@ -22,7 +22,8 @@ class ChipBar(ctx: Context, private val maxRows: Int = 2, private val exact: Boo
     init {
         isHorizontalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
-        super.addView(flow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // pakai versi dengan index: super.addView(child, params) memanggil override di bawah (flow masuk ke dirinya sendiri)
+        super.addView(flow, -1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     override fun addView(child: View) {
