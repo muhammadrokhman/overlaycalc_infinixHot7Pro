@@ -5,7 +5,6 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -34,6 +33,7 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
         private set
     var truncated = false
         private set
+    private var version = 1
 
     @Volatile
     private var sock: Socket? = null
@@ -61,6 +61,7 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
             val h = c.recvJson()
             if (!h.optBoolean("ok")) throw SyncError(h.optString("err", "Ditolak"))
             serverId = h.optString("sid")
+            version = h.optInt("v", 1)
             serverName = SyncId.clean(h.optString("sname", host), 40).ifEmpty { host }
             val saved = tokenFor(ctx, serverId) ?: ""
             c.sendJson(JSONObject().put("op", "auth").put("token", saved))
@@ -118,34 +119,80 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
         }
     }
 
-    /** Unduh [rel] ke [dest]. Ditulis ke .part dulu, lalu diganti nama setelah lengkap. */
-    fun fetch(rel: String, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean) {
-        val size = retry { c ->
-            c.sendJson(JSONObject().put("op", "get").put("rel", rel))
-            val r = c.recvJson()
-            if (!r.optBoolean("ok")) throw SyncError(r.optString("err", "Gagal mengunduh"))
-            r.getLong("size")
-        }
-        val part = File(dest.parentFile, dest.name + ".part")
-        var done = 0L
-        try {
-            val c = ch ?: throw IOException("Terputus")
-            FileOutputStream(part).use { out ->
-                while (done < size) {
-                    if (cancel.get()) throw Cancelled()
-                    val b = c.recvBytes()
-                    if (b.isEmpty() || done + b.size > size) throw IOException("Data tidak sesuai")
-                    out.write(b)
-                    done += b.size
-                    onBytes(done, size)
-                }
+    /** Thumbnail JPEG dari HP sumber, atau null (termasuk bila HP sumber versi lama). */
+    fun thumb(rel: String, size: Int): ByteArray? = retry { c ->
+        if (version < 2) return@retry null
+        c.sendJson(JSONObject().put("op", "thumb").put("rel", rel).put("size", size))
+        val r = c.recvJson()
+        if (r.optBoolean("ok") && r.optInt("len") > 0) c.recvBytes() else null
+    }
+
+    /**
+     * Unduh [item] ke [dest]. Ditulis dulu ke file .part di [partDir]; bila sambungan putus, dicoba lagi
+     * dari posisi terakhir. [dest] baru dibuat setelah ukuran dan SHA-256 cocok.
+     */
+    fun fetch(item: Item, partDir: File, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean) {
+        val part = Resume.Part(partDir, serverId + "|" + item.rel)
+        var tries = 0
+        var reached = 0L
+        while (true) {
+            if (cancel.get()) throw Cancelled()
+            try {
+                if (ch == null) connect(lastOnCode)
+                download(ch!!, item, part, dest, onBytes, cancel)
+                return
+            } catch (e: IOException) {
+                close()
+                if (cancel.get()) throw Cancelled()
+                val now = part.file.length()
+                if (now > reached) tries = 0
+                reached = maxOf(reached, now)
+                if (++tries > 3) throw IOException("Terputus. Ketuk Salin lagi untuk melanjutkan")
+                Thread.sleep(1500L * tries)
+            } catch (e: Exception) {
+                close()
+                throw e
             }
-            if (!part.renameTo(dest)) throw IOException("Gagal menyimpan file")
-        } catch (e: Exception) {
-            part.delete()
-            close()
-            throw e
         }
+    }
+
+    private fun download(
+        c: SecureChannel, item: Item, part: Resume.Part, dest: File,
+        onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean
+    ) {
+        if (version < 2) part.discard()
+        var off = part.offsetFor(item.size, item.mtime)
+        c.sendJson(
+            JSONObject().put("op", "get").put("v", 2).put("rel", item.rel)
+                .put("off", off).put("size", item.size).put("mtime", item.mtime)
+        )
+        val r = c.recvJson()
+        if (!r.optBoolean("ok")) throw SyncError(r.optString("err", "Gagal mengunduh"))
+        val size = r.getLong("size")
+        if (version >= 2) {
+            val mtime = r.getLong("mtime")
+            val serverOff = r.getLong("off")
+            if (size != item.size || mtime != item.mtime || serverOff != off) {
+                // file sumber berubah sejak daftar dibaca: mulai dari awal
+                part.discard()
+                part.offsetFor(size, mtime)
+                if (serverOff != 0L) throw IOException("Posisi lanjut tidak cocok")
+                off = 0L
+            }
+        }
+        val sha = Resume.receive(part.file, off, size, {
+            if (cancel.get()) throw Cancelled()
+            c.recvBytes()
+        }) { onBytes(it, size) }
+        if (version >= 2) {
+            val end = c.recvJson()
+            if (!end.optBoolean("ok") || end.optString("sha") != sha) {
+                part.discard()
+                throw SyncError(end.optString("err", "File rusak saat dikirim, coba salin lagi"))
+            }
+        }
+        if (part.file.length() != size || !part.file.renameTo(dest)) throw SyncError("Gagal menyimpan file")
+        part.discard()
     }
 
     companion object {

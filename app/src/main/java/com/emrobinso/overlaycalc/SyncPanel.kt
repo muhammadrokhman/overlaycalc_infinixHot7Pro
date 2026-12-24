@@ -14,24 +14,20 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Tab Sinkron di mode rahasia.
  * - Sumber: sakelar "Izinkan HP lain" + persetujuan permintaan masuk + daftar perangkat tepercaya.
- * - Penyalin: cari HP sumber (atau ketik IP), lihat daftar Brankas-nya, pilih lalu salin ke Brankas ini.
+ * - Penyalin: cari HP sumber (atau ketik IP), lalu jelajahi dan salin lewat [SyncBrowser].
  */
 class SyncPanel(
     private val ctx: Context,
@@ -48,7 +44,6 @@ class SyncPanel(
     private val handler = Handler(Looper.getMainLooper())
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density).toInt()
-    private val dateFmt = SimpleDateFormat("dd MMM yy HH:mm", Locale.getDefault())
 
     private var disposed = false
     private var shown = false
@@ -57,15 +52,6 @@ class SyncPanel(
 
     // keadaan penjelajah
     private var client: SyncClient? = null
-    private var browsing = false
-    private var allItems: List<SyncClient.Item> = emptyList()
-    private var rows: List<SyncClient.Item> = emptyList()
-    private val selected = HashSet<String>()
-    private var doneSet: MutableSet<String> = HashSet()
-    private var sortMode = 0
-    private var query = ""
-    private var onlyNew = false
-    private val sortLabels = arrayOf("Terbaru", "Nama", "Ukuran", "Sumber")
 
     private var discovery: SyncDiscovery? = null
 
@@ -75,9 +61,9 @@ class SyncPanel(
     private val barHost = LinearLayout(ctx)
     private val homeBox = LinearLayout(ctx)
     private val homeScroll = ScrollView(ctx)
-    private val listView = ListView(ctx)
     private val status = TextView(ctx)
-    private val adapter = RowAdapter()
+    private val browser = SyncBrowser(ctx, p, setWindowFocusable) { disconnect() }
+    private val home = LinearLayout(ctx)
     private var inputView: EditText? = null
     private var inputActive = false
 
@@ -86,7 +72,7 @@ class SyncPanel(
     private val tick = object : Runnable {
         override fun run() {
             if (disposed || !shown) return
-            if (!browsing && SyncServer.running && barHost.visibility != View.VISIBLE) renderHome()
+            if (!browser.active && SyncServer.running && barHost.visibility != View.VISIBLE) renderHome()
             handler.postDelayed(this, 1000)
         }
     }
@@ -120,15 +106,16 @@ class SyncPanel(
         handler.removeCallbacks(tick)
         endInput()
         stopDiscovery()
+        browser.onHide()
     }
 
     /** Diminta dari tab Brankas / File: konfirmasi dulu sebelum folder [dir] dijadikan sumber. */
     fun offer(dir: File, label: String) {
-        if (busy) {
-            setStatus("Tunggu transfer selesai dulu")
+        if (busy || browser.busy) {
+            browser.status("Tunggu transfer selesai dulu")
             return
         }
-        if (browsing) disconnect()
+        if (browser.active) disconnect()
         hideBar()
         if (!SyncServer.scopeOf(ctx, dir).valid) {
             setStatus("Folder ini tidak bisa dibagikan")
@@ -169,6 +156,7 @@ class SyncPanel(
     }
 
     fun endInput() {
+        browser.endInput()
         if (!inputActive) return
         inputActive = false
         try {
@@ -200,11 +188,13 @@ class SyncPanel(
         if (SyncServer.listener === this) SyncServer.listener = null
         stopDiscovery()
         cancel.set(true)
+        browser.dispose()
         closeClient()
         endInput()
     }
 
     fun handleBack(): Boolean {
+        if (browser.active) return browser.handleBack()
         if (inputActive || barHost.visibility == View.VISIBLE) {
             hideBar()
             return true
@@ -213,15 +203,6 @@ class SyncPanel(
         if (candidate != null) {
             candidate = null
             render()
-            return true
-        }
-        if (browsing) {
-            if (selected.isNotEmpty()) {
-                selected.clear()
-                refilter()
-            } else {
-                disconnect()
-            }
             return true
         }
         return false
@@ -346,24 +327,9 @@ class SyncPanel(
 
     private fun render() {
         updateChrome()
-        if (browsing) {
-            homeScroll.visibility = View.GONE
-            listView.visibility = View.VISIBLE
-            refilter()
-        } else {
-            listView.visibility = View.GONE
-            homeScroll.visibility = View.VISIBLE
-            renderHome()
-        }
-    }
-
-    private fun fmtSize(b: Long): String {
-        if (b < 1024) return "$b B"
-        val kb = b / 1024.0
-        if (kb < 1024) return String.format(Locale.US, "%.0f KB", kb)
-        val mb = kb / 1024.0
-        if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
-        return String.format(Locale.US, "%.2f GB", mb / 1024.0)
+        home.visibility = if (browser.active) View.GONE else View.VISIBLE
+        browser.view.visibility = if (browser.active) View.VISIBLE else View.GONE
+        if (!browser.active) renderHome()
     }
 
     private fun renderHome() {
@@ -485,29 +451,6 @@ class SyncPanel(
                 cancel.set(true)
                 client?.close()
             }
-        } else if (browsing) {
-            if (selected.isNotEmpty()) {
-                add("⤓ Salin (${selected.size})", true) { copyItems(rows.filter { it.rel in selected }) }
-                add("Semua") { selectAll() }
-                add("Batal pilih") {
-                    selected.clear()
-                    refilter()
-                }
-            } else {
-                add("⤓ Salin semua baru", true) { copyItems(rows.filter { !isDone(it) }) }
-                add("Semua") { selectAll() }
-                add("Urut: ${sortLabels[sortMode]}") {
-                    sortMode = (sortMode + 1) % sortLabels.size
-                    refilter()
-                }
-                add(if (onlyNew) "Hanya yang baru" else "Semua file", onlyNew) {
-                    onlyNew = !onlyNew
-                    refilter()
-                }
-                add(if (query.isEmpty()) "🔍" else "🔍 \"$query\"") { showSearch() }
-                add("↻") { reloadList() }
-                add("Putus") { disconnect() }
-            }
         } else {
             val on = SyncServer.running || SyncServer.starting
             add(if (on) "Izinkan HP lain: HIDUP" else "Izinkan HP lain: MATI", on) { toggleServer() }
@@ -561,7 +504,7 @@ class SyncPanel(
         if (discovery != null) {
             stopDiscovery()
         } else {
-            val d = SyncDiscovery(ctx) { handler.post { if (!disposed && !browsing) renderHome() } }
+            val d = SyncDiscovery(ctx) { handler.post { if (!disposed && !browser.active) renderHome() } }
             discovery = d
             d.start()
         }
@@ -612,15 +555,9 @@ class SyncPanel(
                     setStatus("Gagal: $err")
                     render()
                 } else {
-                    allItems = items
-                    doneSet = java.util.concurrent.ConcurrentHashMap.newKeySet<String>().also { it.addAll(done) }
-                    selected.clear()
-                    query = ""
-                    browsing = true
-                    setStatus(
-                        "Tersambung ke ${c.serverName} · folder \"${c.shareLabel}\". Ketuk file untuk memilih." +
-                            if (c.truncated) " (daftar dibatasi ${items.size} file)" else ""
-                    )
+                    setStatus("")
+                    client = null
+                    browser.start(c, items)
                     render()
                 }
             }
@@ -628,208 +565,14 @@ class SyncPanel(
     }
 
     private fun disconnect() {
+        browser.stop()
         closeClient()
-        browsing = false
-        allItems = emptyList()
-        rows = emptyList()
-        selected.clear()
         setStatus("")
         render()
     }
 
-    private fun reloadList() {
-        val c = client ?: return
-        if (busy) return
-        busy = true
-        setStatus("Memuat ulang daftar…")
-        updateChrome()
-        Thread {
-            var err: String? = null
-            var items: List<SyncClient.Item> = emptyList()
-            try {
-                items = c.list()
-            } catch (e: Exception) {
-                err = e.message ?: e.javaClass.simpleName
-            }
-            handler.post {
-                busy = false
-                if (!disposed) {
-                    if (err != null) {
-                        setStatus("Gagal: $err")
-                    } else {
-                        allItems = items
-                        setStatus("Daftar diperbarui (${items.size} file)")
-                    }
-                    render()
-                }
-            }
-        }.start()
-    }
-
-    private fun keyOf(it: SyncClient.Item): String =
-        (client?.serverId ?: "") + "|" + it.rel + "|" + it.size + "|" + it.mtime
-
-    private fun isDone(it: SyncClient.Item): Boolean = keyOf(it) in doneSet
-
-    private fun refilter() {
-        val q = query.lowercase()
-        var l = allItems.filter { e ->
-            (q.isEmpty() || e.name.lowercase().contains(q) || e.src.lowercase().contains(q) ||
-                e.coll.lowercase().contains(q) || e.tags.any { it.contains(q) }) &&
-                (!onlyNew || !isDone(e))
-        }
-        l = when (sortMode) {
-            1 -> l.sortedBy { it.name.lowercase() }
-            2 -> l.sortedByDescending { it.size }
-            3 -> l.sortedWith(compareBy<SyncClient.Item>({ it.src.lowercase() }, { it.name.lowercase() }))
-            else -> l.sortedByDescending { it.mtime }
-        }
-        rows = l
-        selected.retainAll(allItems.map { it.rel }.toSet())
-        val total = allItems.sumOf { it.size }
-        val newCount = allItems.count { !isDone(it) }
-        summaryView.text = "📥 ${client?.serverName ?: ""} · ${allItems.size} file (${fmtSize(total)}) · $newCount belum disalin" +
-            if (selected.isNotEmpty()) " · ${selected.size} dipilih" else ""
-        if (!busy) updateChrome()
-        adapter.notifyDataSetChanged()
-    }
-
-    private fun selectAll() {
-        selected.clear()
-        for (r in rows) selected.add(r.rel)
-        refilter()
-    }
-
-    private fun showSearch() {
-        showInput("Cari nama, sumber, koleksi, atau tag", query) { t ->
-            query = t
-            refilter()
-        }
-    }
-
-    private fun uniqueFile(dir: File, name: String): File {
-        var f = File(dir, name)
-        if (!f.exists() && !File(dir, "$name.part").exists()) return f
-        val dot = name.lastIndexOf('.')
-        val base = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var i = 2
-        while (true) {
-            f = File(dir, "$base ($i)$ext")
-            if (!f.exists() && !File(dir, "$base ($i)$ext.part").exists()) return f
-            i++
-        }
-    }
-
-    private fun copyItems(list: List<SyncClient.Item>) {
-        val c = client ?: return
-        if (busy) return
-        if (list.isEmpty()) {
-            setStatus("Tidak ada file untuk disalin")
-            return
-        }
-        busy = true
-        cancel.set(false)
-        selected.clear()
-        refilter()
-        updateChrome()
-        val label = "Sinkron " + c.serverName
-        Thread {
-            var ok = 0
-            var msg: String
-            var lastPost = 0L
-            try {
-                for ((i, item) in list.withIndex()) {
-                    if (cancel.get()) throw Cancelled()
-                    val dir = Vault.sourceDir(ctx, label)
-                    if (dir.usableSpace < item.size + 20L * 1024 * 1024) throw SyncError("Ruang penyimpanan kurang")
-                    val target = uniqueFile(dir, Vault.sanitize(item.name))
-                    val head = "Menyalin ${i + 1}/${list.size}: ${item.name}"
-                    handler.post { if (!disposed) setStatus(head) }
-                    c.fetch(item.rel, target, { done, total ->
-                        val now = System.currentTimeMillis()
-                        if (now - lastPost > 250 || done == total) {
-                            lastPost = now
-                            val pct = if (total > 0) (done * 100 / total).toInt() else 100
-                            handler.post { if (!disposed) setStatus("$head · $pct%") }
-                        }
-                    }, cancel)
-                    val rel = Vault.relOf(ctx, target)
-                    Vault.record(ctx, rel, label, "sync", System.currentTimeMillis())
-                    if (item.mtime > 0) target.setLastModified(item.mtime)
-                    if (item.tags.isNotEmpty() || item.coll.isNotEmpty() || item.fav) {
-                        VaultMeta.put(ctx, rel, VaultMeta.Attr(item.tags, item.coll, item.fav))
-                    }
-                    val key = keyOf(item)
-                    SyncClient.markDone(ctx, key)
-                    doneSet.add(key)
-                    ok++
-                }
-                msg = "Selesai: $ok file disalin ke Brankas"
-            } catch (e: Cancelled) {
-                msg = "Dibatalkan ($ok file sudah disalin)"
-            } catch (e: Exception) {
-                msg = "Gagal setelah $ok file: ${e.message ?: e.javaClass.simpleName}"
-            }
-            handler.post {
-                busy = false
-                if (!disposed) {
-                    render()
-                    setStatus(msg)
-                }
-            }
-        }.start()
-    }
-
-    // ---------- daftar ----------
-
-    private fun makeRow(): View {
-        val row = LinearLayout(ctx)
-        row.orientation = LinearLayout.VERTICAL
-        row.setPadding(dp(10), dp(6), dp(10), dp(6))
-        val t1 = TextView(ctx)
-        t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        t1.maxLines = 1
-        t1.ellipsize = TextUtils.TruncateAt.MIDDLE
-        val t2 = TextView(ctx)
-        t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-        t2.maxLines = 2
-        t2.ellipsize = TextUtils.TruncateAt.END
-        row.addView(t1)
-        row.addView(t2)
-        return row
-    }
-
-    private fun bindRow(v: View, e: SyncClient.Item) {
-        val row = v as LinearLayout
-        val t1 = row.getChildAt(0) as TextView
-        val t2 = row.getChildAt(1) as TextView
-        val sel = e.rel in selected
-        t1.text = (if (sel) "☑ " else "☐ ") + (if (e.fav) "★ " else "") + e.name
-        val sb = StringBuilder()
-        sb.append(fmtSize(e.size)).append(" · ").append(e.src).append(" · ").append(dateFmt.format(Date(e.mtime)))
-        if (e.coll.isNotEmpty()) sb.append(" · 📂 ").append(e.coll)
-        if (e.tags.isNotEmpty()) sb.append(" · ").append(e.tags.joinToString(" ") { "#$it" })
-        if (isDone(e)) sb.append(" · ✓ sudah disalin")
-        t2.text = sb.toString()
-        row.background = round(if (sel) p.opBg else p.digitBg, dp(10).toFloat())
-        t1.setTextColor(if (sel) p.opFg else p.digitFg)
-        t2.setTextColor(if (sel) p.opFg else p.displaySub)
-    }
-
-    private inner class RowAdapter : BaseAdapter() {
-        override fun getCount(): Int = rows.size
-        override fun getItem(position: Int): Any = rows[position]
-        override fun getItemId(position: Int): Long = position.toLong()
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val v = convertView ?: makeRow()
-            bindRow(v, rows[position])
-            return v
-        }
-    }
-
     private fun build(): View {
-        val root = LinearLayout(ctx)
+        val root = home
         root.orientation = LinearLayout.VERTICAL
 
         summaryView.gravity = Gravity.CENTER_VERTICAL
@@ -852,20 +595,6 @@ class SyncPanel(
         homeScroll.addView(homeBox, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(homeScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        listView.adapter = adapter
-        listView.divider = null
-        listView.dividerHeight = dp(3)
-        listView.overScrollMode = View.OVER_SCROLL_NEVER
-        listView.visibility = View.GONE
-        listView.setOnItemClickListener { _, _, pos, _ ->
-            if (!busy && pos in rows.indices) {
-                val r = rows[pos].rel
-                if (!selected.remove(r)) selected.add(r)
-                refilter()
-            }
-        }
-        root.addView(listView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
         status.gravity = Gravity.CENTER
         status.setTextColor(p.displaySub)
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
@@ -875,6 +604,8 @@ class SyncPanel(
 
         val frame = FrameLayout(ctx)
         frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        browser.view.visibility = View.GONE
+        frame.addView(browser.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return frame
     }
 }

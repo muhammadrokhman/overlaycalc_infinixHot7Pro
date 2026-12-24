@@ -6,7 +6,6 @@ import android.net.nsd.NsdServiceInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -355,7 +354,7 @@ object SyncServer {
         val cid = SyncId.clean(hello.optString("id"), 64)
         val cname = SyncId.clean(hello.optString("name"), 40).ifEmpty { "HP lain" }
         if (cid.isEmpty()) return
-        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)))
+        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)).put("v", 2))
 
         val auth = ch.recvJson()
         if (auth.optString("op") != "auth") return
@@ -391,7 +390,8 @@ object SyncServer {
             touch()
             when (r.optString("op")) {
                 "list" -> sendList(ctx, ch)
-                "get" -> sendFile(ctx, ch, r.optString("rel"))
+                "get" -> sendFile(ctx, ch, r)
+                "thumb" -> sendThumb(ctx, ch, r)
                 "bye" -> return
                 else -> ch.sendJson(errJson("Perintah tidak dikenal"))
             }
@@ -429,25 +429,36 @@ object SyncServer {
         ch.sendJson(okJson().put("items", arr).put("label", shareLabel(ctx)).put("cut", !sc.inVault && arr.length() >= MAX_LIST))
     }
 
-    private fun sendFile(ctx: Context, ch: SecureChannel, rel: String) {
-        val f = scope(ctx).resolve(rel)
+    private fun sendThumb(ctx: Context, ch: SecureChannel, r: JSONObject) {
+        val sc = scope(ctx)
+        val rel = r.optString("rel")
+        val f = sc.resolve(rel)
+        val t = if (f == null) null else VaultThumbs.get(ctx, f, if (sc.inVault) rel else "ext:" + f.path, r.optInt("size", 256))
+        val bytes = if (t != null && t.length() < 1024 * 1024) t.readBytes() else null
+        ch.sendJson(okJson().put("len", bytes?.size ?: 0))
+        if (bytes != null) ch.sendBytes(bytes)
+    }
+
+    /** Protokol 2: bisa mulai dari posisi tertentu dan ditutup dengan SHA-256 seluruh file. */
+    private fun sendFile(ctx: Context, ch: SecureChannel, r: JSONObject) {
+        val f = scope(ctx).resolve(r.optString("rel"))
         if (f == null) {
             ch.sendJson(errJson("File tidak ditemukan"))
             return
         }
+        val v2 = r.optInt("v") >= 2
         val size = f.length()
-        ch.sendJson(okJson().put("size", size))
-        val buf = ByteArray(64 * 1024)
-        var left = size
-        FileInputStream(f).use { ins ->
-            while (left > 0) {
-                val want = if (left < buf.size) left.toInt() else buf.size
-                val n = ins.read(buf, 0, want)
-                if (n <= 0) throw IOException("File berubah saat dibaca")
-                ch.sendBytes(buf, n)
-                left -= n
-                touch()
-            }
+        val mtime = f.lastModified()
+        var off = if (v2) r.optLong("off") else 0L
+        if (off < 0 || off > size || r.optLong("size") != size || r.optLong("mtime") != mtime) off = 0L
+        ch.sendJson(okJson().put("size", size).put("mtime", mtime).put("off", off))
+        val sha = Resume.send(f, off, size) { buf, n ->
+            ch.sendBytes(buf, n)
+            touch()
+        }
+        if (v2) {
+            if (f.length() != size || f.lastModified() != mtime) ch.sendJson(errJson("File sumber berubah"))
+            else ch.sendJson(okJson().put("sha", sha))
         }
     }
 }
