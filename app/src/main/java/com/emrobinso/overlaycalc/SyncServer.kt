@@ -23,14 +23,18 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Sisi sumber fitur Sinkron: melayani isi Brankas (hanya baca) ke HP lain yang sudah disetujui.
+ * Sisi sumber fitur Sinkron: melayani isi Brankas, atau satu folder pilihan, (hanya baca)
+ * ke HP lain yang sudah disetujui.
  * Mati secara default, hidup manual, dan mati otomatis setelah tidak dipakai.
  */
 object SyncServer {
     const val PORT = 48731
     const val SERVICE_TYPE = "_ocalcsync._tcp."
     private const val IDLE_MS = 15 * 60 * 1000L
-    private const val MAX_CONN = 4
+    private const val MAX_CONN = 6
+    private const val MAX_LIST = 5000
+    private const val KEY_DIR = "sync_share_dir"
+    private const val KEY_LABEL = "sync_share_label"
 
     class Pending(val id: String, val name: String, val code: String) {
         private val latch = CountDownLatch(1)
@@ -100,6 +104,28 @@ object SyncServer {
 
     private fun touch() {
         deadline = System.currentTimeMillis() + IDLE_MS
+    }
+
+    // ---------- folder yang dibagikan ----------
+
+    /** Folder pilihan; null berarti seluruh Brankas. Disimpan agar tidak melebar sendiri setelah proses mati. */
+    fun shareDir(ctx: Context): File? = Prefs.sp(ctx).getString(KEY_DIR, null)?.let { File(it) }
+
+    fun shareLabel(ctx: Context): String = Prefs.sp(ctx).getString(KEY_LABEL, null) ?: "Brankas"
+
+    fun scopeOf(ctx: Context, dir: File): ShareScope = ShareScope(dir, Vault.dir(ctx), ctx.filesDir.parentFile)
+
+    private fun scope(ctx: Context): ShareScope = scopeOf(ctx, shareDir(ctx) ?: Vault.dir(ctx))
+
+    fun setShare(ctx: Context, dir: File?, label: String) {
+        val e = Prefs.sp(ctx).edit()
+        if (dir == null || dir.canonicalFile == Vault.dir(ctx).canonicalFile) {
+            e.remove(KEY_DIR).remove(KEY_LABEL)
+        } else {
+            e.putString(KEY_DIR, dir.canonicalPath).putString(KEY_LABEL, SyncId.clean(label, 80))
+        }
+        e.apply()
+        changed()
     }
 
     // ---------- siklus hidup ----------
@@ -373,36 +399,38 @@ object SyncServer {
     }
 
     private fun sendList(ctx: Context, ch: SecureChannel) {
+        val sc = scope(ctx)
+        if (!sc.valid) {
+            ch.sendJson(errJson("Folder yang dibagikan sudah tidak ada"))
+            return
+        }
         val arr = JSONArray()
-        for (e in Vault.listAll(ctx)) {
+        fun add(rel: String, f: File, src: String, tags: List<String>, coll: String, fav: Boolean) {
             arr.put(
                 JSONObject()
-                    .put("r", e.rel)
-                    .put("n", e.file.name)
-                    .put("s", e.size)
-                    .put("m", e.mtime)
-                    .put("src", e.source)
-                    .put("t", JSONArray(e.tags))
-                    .put("c", e.coll)
-                    .put("f", e.fav)
+                    .put("r", rel)
+                    .put("n", f.name)
+                    .put("s", f.length())
+                    .put("m", f.lastModified())
+                    .put("src", src)
+                    .put("t", JSONArray(tags))
+                    .put("c", coll)
+                    .put("f", fav)
             )
         }
-        ch.sendJson(okJson().put("items", arr))
-    }
-
-    /** Hanya file biasa di dalam folder Brankas; tautan simbolik dan path keluar folder ditolak. */
-    private fun resolve(ctx: Context, rel: String): File? {
-        if (rel.isEmpty() || rel.length > 600) return null
-        val root = Vault.dir(ctx).canonicalFile
-        val f = File(root, rel)
-        val c = f.canonicalFile
-        if (!c.path.startsWith(root.path + File.separator)) return null
-        if (!c.isFile || FileOps.isSymlink(f)) return null
-        return c
+        if (sc.inVault) {
+            for (e in Vault.listAll(ctx)) {
+                if (sc.resolve(e.rel) != null) add(e.rel, e.file, e.source, e.tags, e.coll, e.fav)
+            }
+        } else {
+            val label = shareLabel(ctx)
+            for (f in sc.walk(MAX_LIST)) add(sc.relOf(f), f, label, emptyList(), "", false)
+        }
+        ch.sendJson(okJson().put("items", arr).put("label", shareLabel(ctx)).put("cut", !sc.inVault && arr.length() >= MAX_LIST))
     }
 
     private fun sendFile(ctx: Context, ch: SecureChannel, rel: String) {
-        val f = resolve(ctx, rel)
+        val f = scope(ctx).resolve(rel)
         if (f == null) {
             ch.sendJson(errJson("File tidak ditemukan"))
             return

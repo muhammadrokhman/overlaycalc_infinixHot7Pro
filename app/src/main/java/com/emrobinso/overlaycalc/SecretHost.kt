@@ -56,6 +56,14 @@ class SecretHost(
         // permintaan masuk dari HP lain: pindah ke tab Sinkron supaya dialog persetujuan terlihat
         sync.onAttention = { if (active != 3) select(3) }
         share.onAttention = { if (active != 4) select(4) }
+        files.onSyncFolder = { d ->
+            sync.offer(d, d.name.ifEmpty { d.absolutePath })
+            select(3)
+        }
+        vault.onSyncFolder = { d, label ->
+            sync.offer(d, label)
+            select(3)
+        }
         files.onShareFolder = { d ->
             share.offer(d, d.name.ifEmpty { d.absolutePath })
             select(4)

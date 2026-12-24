@@ -29,6 +29,12 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
     var serverId = ""
         private set
 
+    /** Nama folder yang dibagikan HP sumber, dan apakah daftarnya terpotong. */
+    var shareLabel = ""
+        private set
+    var truncated = false
+        private set
+
     @Volatile
     private var sock: Socket? = null
 
@@ -92,6 +98,8 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
             c.sendJson(JSONObject().put("op", "list"))
             val r = c.recvJson()
             if (!r.optBoolean("ok")) throw SyncError(r.optString("err", "Gagal membaca daftar"))
+            shareLabel = SyncId.clean(r.optString("label"), 80)
+            truncated = r.optBoolean("cut")
             val arr = r.getJSONArray("items")
             val out = ArrayList<Item>(arr.length())
             for (i in 0 until arr.length()) {

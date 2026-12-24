@@ -41,6 +41,10 @@ class SyncPanel(
 
     var onAttention: (() -> Unit)? = null
 
+    // folder yang menunggu konfirmasi "📡 Bagikan"
+    private var candidate: File? = null
+    private var candidateLabel = ""
+
     private val handler = Handler(Looper.getMainLooper())
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density).toInt()
@@ -118,6 +122,52 @@ class SyncPanel(
         stopDiscovery()
     }
 
+    /** Diminta dari tab Brankas / File: konfirmasi dulu sebelum folder [dir] dijadikan sumber. */
+    fun offer(dir: File, label: String) {
+        if (busy) {
+            setStatus("Tunggu transfer selesai dulu")
+            return
+        }
+        if (browsing) disconnect()
+        hideBar()
+        if (!SyncServer.scopeOf(ctx, dir).valid) {
+            setStatus("Folder ini tidak bisa dibagikan")
+            return
+        }
+        candidate = dir
+        candidateLabel = label
+        render()
+        homeScroll.scrollTo(0, 0)
+    }
+
+    private fun confirmCard(dir: File): View {
+        val card = LinearLayout(ctx)
+        card.orientation = LinearLayout.VERTICAL
+        card.setPadding(dp(10), dp(8), dp(10), dp(8))
+        card.background = round(p.digitBg, dp(12).toFloat())
+        card.addView(
+            textLine(
+                "Bagikan \"$candidateLabel\" lewat Sinkron?\n${dir.absolutePath}\n" +
+                    "HP yang kamu setujui (termasuk yang sudah tepercaya) bisa menyalin isi folder ini saja.",
+                12f, p.digitFg, true
+            )
+        )
+        val btns = LinearLayout(ctx)
+        btns.orientation = LinearLayout.HORIZONTAL
+        btns.addView(chip("Ya, bagikan", true) {
+            candidate = null
+            SyncServer.setShare(ctx, dir, candidateLabel)
+            SyncServer.start(ctx)
+            render()
+        }, chipLp())
+        btns.addView(chip("Batal", false) {
+            candidate = null
+            render()
+        }, chipLp())
+        card.addView(btns)
+        return card
+    }
+
     fun endInput() {
         if (!inputActive) return
         inputActive = false
@@ -160,6 +210,11 @@ class SyncPanel(
             return true
         }
         if (busy) return true
+        if (candidate != null) {
+            candidate = null
+            render()
+            return true
+        }
         if (browsing) {
             if (selected.isNotEmpty()) {
                 selected.clear()
@@ -315,7 +370,28 @@ class SyncPanel(
         homeBox.removeAllViews()
         summaryView.text = "📡 Sinkron antar HP"
 
+        val cand = candidate
+        if (cand != null) homeBox.addView(confirmCard(cand))
+
         homeBox.addView(textLine("Jadikan HP ini sumber", 13f, p.display, true))
+        val shared = SyncServer.shareDir(ctx)
+        if (shared == null) {
+            homeBox.addView(textLine("Sumber: seluruh Brankas", 12f, p.displaySub))
+        } else {
+            val gone = if (SyncServer.scopeOf(ctx, shared).valid) "" else "\n⚠ Folder sudah tidak ada; HP lain tidak bisa membaca apa pun."
+            homeBox.addView(
+                textLine(
+                    "Sumber: folder \"${SyncServer.shareLabel(ctx)}\" saja\n${shared.absolutePath}$gone",
+                    12f, p.display, true
+                )
+            )
+            val back = LinearLayout(ctx)
+            back.addView(chip("↩ Kembali ke Brankas", true) {
+                SyncServer.setShare(ctx, null, "")
+                render()
+            }, chipLp())
+            homeBox.addView(back)
+        }
         if (SyncServer.running) {
             homeBox.addView(textLine("Nama: ${SyncId.name(ctx)}", 12f, p.displaySub))
             val addrs = SyncServer.addresses()
@@ -339,7 +415,7 @@ class SyncPanel(
                 card.background = round(p.digitBg, dp(12).toFloat())
                 card.addView(
                     textLine(
-                        "${pd.name} ingin menyalin dari Brankas. Izinkan?\nKode ${pd.code} (harus sama dengan yang tampil di HP itu)",
+                        "${pd.name} ingin menyalin dari \"${SyncServer.shareLabel(ctx)}\". Izinkan?\nKode ${pd.code} (harus sama dengan yang tampil di HP itu)",
                         12f, p.digitFg, true
                     )
                 )
@@ -364,7 +440,7 @@ class SyncPanel(
             val err = SyncServer.lastError
             homeBox.addView(
                 textLine(
-                    if (err.isEmpty()) "Mati. Hidupkan agar HP lain bisa menyalin dari Brankas setelah kamu setujui. Brankas hanya dibaca, tidak diubah."
+                    if (err.isEmpty()) "Mati. Hidupkan agar HP lain bisa menyalin setelah kamu setujui. File sumber hanya dibaca, tidak diubah."
                     else "Gagal menyalakan: $err",
                     12f, p.displaySub
                 )
@@ -541,7 +617,10 @@ class SyncPanel(
                     selected.clear()
                     query = ""
                     browsing = true
-                    setStatus("Tersambung ke ${c.serverName}. Ketuk file untuk memilih.")
+                    setStatus(
+                        "Tersambung ke ${c.serverName} · folder \"${c.shareLabel}\". Ketuk file untuk memilih." +
+                            if (c.truncated) " (daftar dibatasi ${items.size} file)" else ""
+                    )
                     render()
                 }
             }
