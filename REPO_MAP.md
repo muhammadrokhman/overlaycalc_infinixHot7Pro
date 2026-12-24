@@ -1,29 +1,32 @@
 # Peta repo (otomatis, jangan diedit)
 Format: L<baris> deklarasi.
 
-## app/src/main/java/com/emrobinso/overlaycalc/Alarms.kt (238 baris)
-- L21 object Alarms
-  - L27 class Alarm(val id: Int, var at: Long, val label: String, val daily: Boolean, var on: Boolean)
-  - L30 fun list(ctx: Context): MutableList<Alarm>
-  - L47 private fun save(ctx: Context, l: List<Alarm>)
-  - L55 private fun mgr(ctx: Context)
-  - L57 private fun ringIntent(ctx: Context, id: Int): PendingIntent
-  - L64 private fun openIntent(ctx: Context): PendingIntent
-  - L69 private fun schedule(ctx: Context, a: Alarm)
-  - L76 private fun cancelSchedule(ctx: Context, id: Int)
-  - L84 fun nextTimeOfDay(hour: Int, minute: Int): Long
-  - L95 fun add(ctx: Context, at: Long, label: String, daily: Boolean): Alarm
-  - L107 fun setOn(ctx: Context, id: Int, on: Boolean)
-  - L123 fun remove(ctx: Context, id: Int)
-  - L130 private fun advance(at: Long): Long
-  - L140 fun rescheduleAll(ctx: Context)
-  - L161 private fun ensureChannel(ctx: Context)
-  - L179 fun ring(ctx: Context, id: Int)
-  - L215 fun stop(ctx: Context, id: Int)
-- L224 class AlarmReceiver : BroadcastReceiver()
-  - L225 override fun onReceive(context: Context, intent: Intent)
-- L234 class BootReceiver : BroadcastReceiver()
-  - L235 override fun onReceive(context: Context, intent: Intent)
+## app/src/main/java/com/emrobinso/overlaycalc/Alarms.kt (275 baris)
+- L23 object Alarms
+  - L32 class Alarm(val id: Int, var at: Long, val label: String, val daily: Boolean, var on: Boolean)
+  - L35 fun list(ctx: Context): MutableList<Alarm>
+  - L52 private fun save(ctx: Context, l: List<Alarm>)
+  - L60 private fun mgr(ctx: Context)
+  - L62 private fun ringIntent(ctx: Context, id: Int): PendingIntent
+  - L69 private fun openIntent(ctx: Context): PendingIntent
+  - L79 private fun schedule(ctx: Context, a: Alarm): Boolean
+  - L91 fun exactOk(ctx: Context): Boolean
+  - L95 fun batteryOk(ctx: Context): Boolean
+  - L103 fun testRing(ctx: Context): String?
+  - L113 private fun cancelSchedule(ctx: Context, id: Int)
+  - L121 fun nextTimeOfDay(hour: Int, minute: Int): Long
+  - L132 fun add(ctx: Context, at: Long, label: String, daily: Boolean): Alarm
+  - L144 fun setOn(ctx: Context, id: Int, on: Boolean)
+  - L160 fun remove(ctx: Context, id: Int)
+  - L167 private fun advance(at: Long): Long
+  - L177 fun rescheduleAll(ctx: Context)
+  - L198 private fun ensureChannel(ctx: Context)
+  - L216 fun ring(ctx: Context, id: Int)
+  - L252 fun stop(ctx: Context, id: Int)
+- L261 class AlarmReceiver : BroadcastReceiver()
+  - L262 override fun onReceive(context: Context, intent: Intent)
+- L271 class BootReceiver : BroadcastReceiver()
+  - L272 override fun onReceive(context: Context, intent: Intent)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/BatteryPanel.kt (173 baris)
 - L19 class BatteryPanel( private val ctx: Context, private val p: Palette ) : Panel
@@ -254,40 +257,42 @@ Format: L<baris> deklarasi.
     - L904 override fun getItemId(position: Int): Long
     - L906 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/ClockPanel.kt (460 baris)
-- L24 class ClockPanel( private val ctx: Context, private val p: Palette ) : Panel
-  - L28 companion object
-  - L41 private fun dp(v: Int): Int
-  - L97 private fun start()
-  - L105 private fun stop()
-  - L110 override fun handleBack(): Boolean
-  - L117 override fun endInput()
-  - L118 override fun dispose()
-  - L124 private fun has(bit: Int): Boolean
-  - L126 private fun two(n: Int): String
-  - L128 private fun timeText(c: Calendar): String
-  - L152 private fun dateText(c: Calendar): String
-  - L169 private fun tick()
-  - L181 private fun full(): String
-  - L189 private fun setFlags(f: Int, is24New: Boolean = is24)
-  - L198 private fun toggle(bit: Int)
-  - L202 private fun updateNote()
-  - L206 private fun toggleOn()
-  - L214 private fun cycleFps()
-  - L223 private fun refreshOnce()
-  - L228 private fun copyNow()
-  - L240 private fun openAlarm()
-  - L247 private fun closeAlarm()
-  - L253 private fun aText(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L263 private fun aRow(vararg chips: TextView): View
-  - L269 private fun quick(label: String, minutes: Int, accent: Boolean): TextView
-  - L276 private fun notifOk(): Boolean
-  - L282 private fun renderAlarm()
-  - L364 private fun round(color: Int, radius: Float): GradientDrawable
-  - L371 private fun chip(label: String, on: Boolean, onClick: () -> Unit): TextView
-  - L386 private fun lp(): LinearLayout.LayoutParams
-  - L392 private fun renderChips()
-  - L417 private fun build(): View
+## app/src/main/java/com/emrobinso/overlaycalc/ClockPanel.kt (518 baris)
+- L27 class ClockPanel( private val ctx: Context, private val p: Palette ) : Panel
+  - L31 companion object
+  - L44 private fun dp(v: Int): Int
+  - L104 private fun start()
+  - L112 private fun stop()
+  - L117 override fun handleBack(): Boolean
+  - L124 override fun endInput()
+  - L125 override fun dispose()
+  - L131 private fun has(bit: Int): Boolean
+  - L133 private fun two(n: Int): String
+  - L135 private fun timeText(c: Calendar): String
+  - L159 private fun dateText(c: Calendar): String
+  - L176 private fun tick()
+  - L188 private fun full(): String
+  - L196 private fun setFlags(f: Int, is24New: Boolean = is24)
+  - L205 private fun toggle(bit: Int)
+  - L209 private fun updateNote()
+  - L213 private fun toggleOn()
+  - L221 private fun cycleFps()
+  - L230 private fun refreshOnce()
+  - L235 private fun copyNow()
+  - L247 private fun openAlarm()
+  - L254 private fun closeAlarm()
+  - L260 private fun aText(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L270 private fun aRow(vararg chips: TextView): View
+  - L276 private fun quick(label: String, minutes: Int, accent: Boolean): TextView
+  - L283 private fun addAlarm(at: Long, label: String, daily: Boolean, ok: String): String
+  - L293 private fun openSettings(action: String)
+  - L307 private fun notifOk(): Boolean
+  - L313 private fun renderAlarm()
+  - L422 private fun round(color: Int, radius: Float): GradientDrawable
+  - L429 private fun chip(label: String, on: Boolean, onClick: () -> Unit): TextView
+  - L444 private fun lp(): LinearLayout.LayoutParams
+  - L450 private fun renderChips()
+  - L475 private fun build(): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
