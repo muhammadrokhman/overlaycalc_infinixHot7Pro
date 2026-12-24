@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.os.Build
+import android.os.PowerManager
 import android.media.RingtoneManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +25,9 @@ object Alarms {
     const val ACTION_STOP = "com.emrobinso.overlaycalc.ALARM_STOP"
     private const val KEY = "alarms_json"
     private const val CHANNEL = "alarm"
+
+    /** ID khusus untuk tes alarm; tidak disimpan di daftar alarm. */
+    const val TEST_ID = 999_001
 
     class Alarm(val id: Int, var at: Long, val label: String, val daily: Boolean, var on: Boolean)
 
@@ -66,10 +71,42 @@ object Alarms {
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    private fun schedule(ctx: Context, a: Alarm) {
-        try {
+    /** Pesan error penjadwalan terakhir; null bila berhasil. Dibaca UI agar kegagalan tampil. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    private fun schedule(ctx: Context, a: Alarm): Boolean {
+        return try {
             mgr(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(a.at, openIntent(ctx)), ringIntent(ctx, a.id))
-        } catch (e: Exception) {
+            lastError = null
+            true
+        } catch (e: Throwable) {
+            lastError = "${e.javaClass.simpleName}: ${e.message ?: "tanpa rincian"}"
+            false
+        }
+    }
+
+    /** Status izin alarm tepat (Android 12+). setAlarmClock tidak memerlukannya, ini hanya informasi. */
+    fun exactOk(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || mgr(ctx).canScheduleExactAlarms()
+
+    /** Status pengecualian baterai; true bila app tidak dibatasi. */
+    fun batteryOk(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 23) return true
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }
+
+    /** Tes alarm: berbunyi 10 detik lagi, tanpa menyentuh alarm yang tersimpan. Null bila berhasil. */
+    @Synchronized
+    fun testRing(ctx: Context): String? {
+        val at = System.currentTimeMillis() + 10_000L
+        return try {
+            mgr(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(at, openIntent(ctx)), ringIntent(ctx, TEST_ID))
+            null
+        } catch (e: Throwable) {
+            "Tes gagal: ${e.javaClass.simpleName}: ${e.message ?: "tanpa rincian"}"
         }
     }
 
@@ -179,7 +216,7 @@ object Alarms {
     fun ring(ctx: Context, id: Int) {
         val l = list(ctx)
         val a = l.firstOrNull { it.id == id }
-        val label = a?.label ?: ""
+        val label = a?.label ?: if (id == TEST_ID) "Tes alarm" else ""
         if (a != null) {
             if (a.daily) {
                 a.at = advance(a.at)
