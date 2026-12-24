@@ -38,92 +38,92 @@ Format: L<baris> deklarasi.
   - L76 private fun update()
   - L143 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/BrankasPanel.kt (1581 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/BrankasPanel.kt (1583 baris)
 - L53 class BrankasPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val requestPermission…
   - L61 private fun dp(v: Int): Int
   - L73 private class Folder(val key: String, val label: String, val count: Int)
-  - L148 fun onHide()
-  - L153 fun dispose()
-  - L168 fun handleBack(): Boolean
-  - L198 private fun beginInput()
-  - L212 fun endInput()
-  - L226 private fun typeOf(f: File): Int
-  - L237 private fun setTrashMode(on: Boolean)
-  - L248 fun refresh()
-  - L275 private fun groupKey(e: Vault.Entry): String
-  - L282 private fun groupLabel(key: String): String
-  - L293 private fun refilter()
-  - L391 private fun updatePager()
-  - L406 private fun goPage(n: Int)
-  - L414 private fun cyclePageSize()
-  - L423 private fun selectedEntries(): List<Vault.Entry>
-  - L425 private fun glyph(f: File): String
-  - L435 private fun onRowClick(row: Any)
-  - L446 private fun onRowLong(row: Any)
-  - L454 private fun toggleSelect(e: Vault.Entry)
-  - L460 private fun clearSelection()
-  - L466 private fun selectAll()
-  - L472 private fun showViewer(f: File)
-  - L478 private fun hideViewer()
-  - L484 private fun runOp(title: String, work: ((String) -> Unit) -> String)
-  - L515 private fun exportSelected(move: Boolean)
-  - L542 private fun shareSelected()
-  - L548 private fun trashSelected()
-  - L565 private fun askShred()
-  - L584 private fun restoreSelected()
-  - L597 private fun askEmptyTrash()
-  - L608 private fun askRename()
-  - L620 private fun doBulkRename(items: List<Vault.Entry>, pattern: String)
-  - L651 private fun doRename(e: Vault.Entry, newName: String)
-  - L673 private fun askTags()
-  - L698 private fun askCollection()
-  - L712 private fun toggleFavSelected()
-  - L722 private fun showInfoSelected()
-  - L751 private fun cycleSort()
-  - L757 private fun cycleType()
-  - L762 private fun cycleSource()
-  - L771 private fun cycleTag()
-  - L783 private fun cycleGroup()
-  - L789 private fun cycleView()
-  - L798 private fun mediaOf(f: File): Boolean
-  - L800 private fun playAll()
-  - L811 private fun showStats()
-  - L838 private fun showInfoFull()
-  - L888 private fun exportZip()
-  - L944 private fun sha256(f: File): String
-  - L958 private fun scanDuplicates()
-  - L984 private fun selectExtras()
-  - L998 private fun hideBar()
-  - L1007 private fun showConfirm(msg: String, okLabel: String, ok: () -> Unit)
-  - L1026 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
-  - L1062 private fun showSearch()
-  - L1097 private fun styleInput(et: EditText)
-  - L1110 private fun showInfo(text: String)
-  - L1127 private fun round(color: Int, radius: Float): GradientDrawable
-  - L1134 private fun chipLp(): LinearLayout.LayoutParams
-  - L1140 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L1155 private fun setStatus(msg: String)
-  - L1159 private fun updateChrome()
-  - L1239 private fun shareFolder()
-  - L1253 private fun build(): View
-  - L1316 private fun makeThumbView(): FrameLayout
-  - L1348 private fun bindThumb(fl: FrameLayout, e: Vault.Entry, px: Int, isSel: Boolean)
-  - L1392 private fun makeThumbBitmap(f: File, t: Int, px: Int): Bitmap?
-  - L1414 private fun tv(size: Float, lines: Int, ell: TextUtils.TruncateAt): TextView
-  - L1422 private fun wrap(): LinearLayout.LayoutParams
-  - L1425 private fun makeListCell(): View
-  - L1442 private fun gridThumbDp(): Int
-  - L1448 private fun makeGridCell(): View
-  - L1464 private fun makeFolderCell(): View
-  - L1503 private fun dispName(n: String): String
-  - L1509 private fun shortName(n: String): String
-  - L1514 private inner class ItemAdapter : BaseAdapter()
-    - L1515 override fun getCount(): Int
-    - L1516 override fun getItem(position: Int): Any
-    - L1517 override fun getItemId(position: Int): Long
-    - L1518 override fun getViewTypeCount(): Int
-    - L1519 override fun getItemViewType(position: Int): Int
-    - L1522 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L149 fun onHide()
+  - L154 fun dispose()
+  - L169 fun handleBack(): Boolean
+  - L199 private fun beginInput()
+  - L213 fun endInput()
+  - L227 private fun typeOf(f: File): Int
+  - L238 private fun setTrashMode(on: Boolean)
+  - L249 fun refresh()
+  - L276 private fun groupKey(e: Vault.Entry): String
+  - L283 private fun groupLabel(key: String): String
+  - L294 private fun refilter()
+  - L392 private fun updatePager()
+  - L407 private fun goPage(n: Int)
+  - L415 private fun cyclePageSize()
+  - L424 private fun selectedEntries(): List<Vault.Entry>
+  - L426 private fun glyph(f: File): String
+  - L436 private fun onRowClick(row: Any)
+  - L447 private fun onRowLong(row: Any)
+  - L455 private fun toggleSelect(e: Vault.Entry)
+  - L461 private fun clearSelection()
+  - L467 private fun selectAll()
+  - L473 private fun showViewer(f: File)
+  - L479 private fun hideViewer()
+  - L485 private fun runOp(title: String, work: ((String) -> Unit) -> String)
+  - L516 private fun exportSelected(move: Boolean)
+  - L543 private fun shareSelected()
+  - L549 private fun trashSelected()
+  - L566 private fun askShred()
+  - L585 private fun restoreSelected()
+  - L598 private fun askEmptyTrash()
+  - L609 private fun askRename()
+  - L621 private fun doBulkRename(items: List<Vault.Entry>, pattern: String)
+  - L652 private fun doRename(e: Vault.Entry, newName: String)
+  - L674 private fun askTags()
+  - L699 private fun askCollection()
+  - L713 private fun toggleFavSelected()
+  - L723 private fun showInfoSelected()
+  - L752 private fun cycleSort()
+  - L758 private fun cycleType()
+  - L763 private fun cycleSource()
+  - L772 private fun cycleTag()
+  - L784 private fun cycleGroup()
+  - L790 private fun cycleView()
+  - L799 private fun mediaOf(f: File): Boolean
+  - L801 private fun playAll()
+  - L812 private fun showStats()
+  - L839 private fun showInfoFull()
+  - L889 private fun exportZip()
+  - L945 private fun sha256(f: File): String
+  - L959 private fun scanDuplicates()
+  - L985 private fun selectExtras()
+  - L999 private fun hideBar()
+  - L1008 private fun showConfirm(msg: String, okLabel: String, ok: () -> Unit)
+  - L1027 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
+  - L1063 private fun showSearch()
+  - L1098 private fun styleInput(et: EditText)
+  - L1111 private fun showInfo(text: String)
+  - L1128 private fun round(color: Int, radius: Float): GradientDrawable
+  - L1135 private fun chipLp(): LinearLayout.LayoutParams
+  - L1141 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L1156 private fun setStatus(msg: String)
+  - L1160 private fun updateChrome()
+  - L1241 private fun shareFolder(target: ((File, String) -> Unit)?)
+  - L1255 private fun build(): View
+  - L1318 private fun makeThumbView(): FrameLayout
+  - L1350 private fun bindThumb(fl: FrameLayout, e: Vault.Entry, px: Int, isSel: Boolean)
+  - L1394 private fun makeThumbBitmap(f: File, t: Int, px: Int): Bitmap?
+  - L1416 private fun tv(size: Float, lines: Int, ell: TextUtils.TruncateAt): TextView
+  - L1424 private fun wrap(): LinearLayout.LayoutParams
+  - L1427 private fun makeListCell(): View
+  - L1444 private fun gridThumbDp(): Int
+  - L1450 private fun makeGridCell(): View
+  - L1466 private fun makeFolderCell(): View
+  - L1505 private fun dispName(n: String): String
+  - L1511 private fun shortName(n: String): String
+  - L1516 private inner class ItemAdapter : BaseAdapter()
+    - L1517 override fun getCount(): Int
+    - L1518 override fun getItem(position: Int): Any
+    - L1519 override fun getItemId(position: Int): Long
+    - L1520 override fun getViewTypeCount(): Int
+    - L1521 override fun getItemViewType(position: Int): Int
+    - L1524 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Calc.kt (86 baris)
 - L7 object Calc
@@ -299,69 +299,69 @@ Format: L<baris> deklarasi.
   - L35 fun seedPrompt(ctx: Context)
   - L47 fun seed(ctx: Context)
 
-## app/src/main/java/com/emrobinso/overlaycalc/FileManagerPanel.kt (985 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/FileManagerPanel.kt (988 baris)
 - L38 class FmNode( val file: File, val depth: Int, val isDir: Boolean, val size: Long, val mtime: Long, val title: String? = null, val isRoot: Boolean = fa…
 - L59 class FileManagerPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val requestPermis…
   - L67 private fun dp(v: Int): Int
-  - L118 fun dispose()
-  - L132 fun handleBack(): Boolean
-  - L148 private fun beginInput()
-  - L162 fun endInput()
-  - L176 private fun hasStorageAccess(): Boolean
-  - L185 private fun mkRoot(f: File, title: String): FmNode
-  - L188 private fun buildRoots()
-  - L216 private fun extOf(n: FmNode): String
-  - L218 private fun comparator(): Comparator<FmNode>
-  - L236 private fun loadChildren(node: FmNode): MutableList<FmNode>
-  - L252 private fun expKey(n: FmNode): String
-  - L254 private fun collectExpanded(nodes: List<FmNode>?, out: HashSet<String>)
-  - L264 private fun reloadFrom(node: FmNode, exp: Set<String>)
-  - L275 private fun refreshAll()
-  - L292 private fun sortRec(l: MutableList<FmNode>)
-  - L300 private fun rebuildVisible()
-  - L318 private fun toggleExpand(n: FmNode)
-  - L336 private fun onRowClick(n: FmNode)
-  - L349 private fun onRowLong(n: FmNode)
-  - L360 private fun toggleSelect(n: FmNode)
-  - L367 private fun clearSelection()
-  - L373 private fun selectAll()
-  - L380 private fun openFile(f: File)
-  - L396 fun onHide()
-  - L401 private fun showViewer(f: File)
-  - L410 private fun hideViewer()
-  - L416 private fun favLabel(): String
-  - L422 private fun toggleFavorites()
-  - L441 private fun askRemoveFavorite(n: FmNode)
-  - L453 private fun runOp(title: String, work: ((String) -> Unit) -> String)
-  - L484 private fun setClip(cut: Boolean)
-  - L494 private fun paste()
-  - L518 private fun copyToVault()
-  - L520 private fun askMoveToVault()
-  - L529 private fun toVault(move: Boolean)
-  - L557 private fun askDelete()
-  - L570 private fun askRename()
-  - L576 private fun doRename(src: File, newName: String)
-  - L596 private fun askNewFolder()
-  - L619 private fun showInfoSelected()
-  - L645 private fun cycleSort()
-  - L655 private fun toggleHiddenFiles()
-  - L663 private fun hideBar()
-  - L672 private fun showConfirm(msg: String, okLabel: String, ok: () -> Unit)
-  - L691 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
-  - L738 private fun showInfo(text: String)
-  - L755 private fun round(color: Int, radius: Float): GradientDrawable
-  - L762 private fun chipLp(): LinearLayout.LayoutParams
-  - L768 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L783 private fun setStatus(msg: String)
-  - L787 private fun updateChrome()
-  - L829 private fun build(): View
-  - L883 private fun glyph(n: FmNode): String
-  - L897 private fun makeRow(): View
-  - L933 private inner class RowAdapter : BaseAdapter()
-    - L934 override fun getCount(): Int
-    - L935 override fun getItem(position: Int): Any
-    - L936 override fun getItemId(position: Int): Long
-    - L938 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L119 fun dispose()
+  - L133 fun handleBack(): Boolean
+  - L149 private fun beginInput()
+  - L163 fun endInput()
+  - L177 private fun hasStorageAccess(): Boolean
+  - L186 private fun mkRoot(f: File, title: String): FmNode
+  - L189 private fun buildRoots()
+  - L217 private fun extOf(n: FmNode): String
+  - L219 private fun comparator(): Comparator<FmNode>
+  - L237 private fun loadChildren(node: FmNode): MutableList<FmNode>
+  - L253 private fun expKey(n: FmNode): String
+  - L255 private fun collectExpanded(nodes: List<FmNode>?, out: HashSet<String>)
+  - L265 private fun reloadFrom(node: FmNode, exp: Set<String>)
+  - L276 private fun refreshAll()
+  - L293 private fun sortRec(l: MutableList<FmNode>)
+  - L301 private fun rebuildVisible()
+  - L319 private fun toggleExpand(n: FmNode)
+  - L337 private fun onRowClick(n: FmNode)
+  - L350 private fun onRowLong(n: FmNode)
+  - L361 private fun toggleSelect(n: FmNode)
+  - L368 private fun clearSelection()
+  - L374 private fun selectAll()
+  - L381 private fun openFile(f: File)
+  - L397 fun onHide()
+  - L402 private fun showViewer(f: File)
+  - L411 private fun hideViewer()
+  - L417 private fun favLabel(): String
+  - L423 private fun toggleFavorites()
+  - L442 private fun askRemoveFavorite(n: FmNode)
+  - L454 private fun runOp(title: String, work: ((String) -> Unit) -> String)
+  - L485 private fun setClip(cut: Boolean)
+  - L495 private fun paste()
+  - L519 private fun copyToVault()
+  - L521 private fun askMoveToVault()
+  - L530 private fun toVault(move: Boolean)
+  - L558 private fun askDelete()
+  - L571 private fun askRename()
+  - L577 private fun doRename(src: File, newName: String)
+  - L597 private fun askNewFolder()
+  - L620 private fun showInfoSelected()
+  - L646 private fun cycleSort()
+  - L656 private fun toggleHiddenFiles()
+  - L664 private fun hideBar()
+  - L673 private fun showConfirm(msg: String, okLabel: String, ok: () -> Unit)
+  - L692 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
+  - L739 private fun showInfo(text: String)
+  - L756 private fun round(color: Int, radius: Float): GradientDrawable
+  - L763 private fun chipLp(): LinearLayout.LayoutParams
+  - L769 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L784 private fun setStatus(msg: String)
+  - L788 private fun updateChrome()
+  - L832 private fun build(): View
+  - L886 private fun glyph(n: FmNode): String
+  - L900 private fun makeRow(): View
+  - L936 private inner class RowAdapter : BaseAdapter()
+    - L937 override fun getCount(): Int
+    - L938 override fun getItem(position: Int): Any
+    - L939 override fun getItemId(position: Int): Long
+    - L941 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/FileOps.kt (201 baris)
 - L19 class Cancelled : Exception("")
@@ -576,18 +576,18 @@ Format: L<baris> deklarasi.
   - L106 fun bkView(c: Context): Int
   - L112 fun setBkView(c: Context, v: Int)
 
-## app/src/main/java/com/emrobinso/overlaycalc/SecretHost.kt (209 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SecretHost.kt (217 baris)
 - L18 class SecretHost( private val ctx: Context, private val p: Palette, setWindowFocusable: (Boolean) -> Unit, requestPermission: () -> Unit ) : Panel
   - L24 private class Tab(val icon: String, val label: String, val content: View)
   - L27 private fun dp(v: Int): Int
-  - L71 override fun handleBack(): Boolean
-  - L88 override fun endInput()
-  - L96 override fun dispose()
-  - L107 private fun select(i: Int)
-  - L114 private fun switchTo(i: Int)
-  - L131 private fun round(color: Int, radius: Float): GradientDrawable
-  - L138 private fun renderBar()
-  - L188 private fun build(): View
+  - L79 override fun handleBack(): Boolean
+  - L96 override fun endInput()
+  - L104 override fun dispose()
+  - L115 private fun select(i: Int)
+  - L122 private fun switchTo(i: Int)
+  - L139 private fun round(color: Int, radius: Float): GradientDrawable
+  - L146 private fun renderBar()
+  - L196 private fun build(): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/SharePanel.kt (326 baris)
 - L26 class SharePanel( private val ctx: Context, private val p: Palette ) : ShareServer.Listener
@@ -619,6 +619,17 @@ Format: L<baris> deklarasi.
   - L183 private fun displayName(uri: Uri): String
 - L212 object Attr2
   - L213 fun addTag(a: VaultMeta.Attr, tag: String): VaultMeta.Attr
+
+## app/src/main/java/com/emrobinso/overlaycalc/ShareScope.kt (77 baris)
+- L13 class ShareScope(root: File, vault: File, private val privateDir: File?)
+  - L20 private fun isPrivate(f: File): Boolean
+  - L27 private fun hiddenBelowRoot(f: File): Boolean
+  - L33 fun resolve(rel: String): File?
+  - L45 fun walk(limit: Int): List<File>
+  - L65 fun relOf(f: File): String
+  - L67 companion object
+    - L68 fun isWithin(child: File, parent: File): Boolean
+    - L71 private fun isLink(f: File): Boolean
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ShareServer.kt (889 baris)
 - L41 object ShareServer
@@ -664,30 +675,30 @@ Format: L<baris> deklarasi.
   - L741 private fun serveFile(outs: OutputStream, ip: String, base: File, req: Req)
   - L815 private fun receive(ins: InputStream, outs: OutputStream, ip: String, base: File, req: Req)
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (291 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (299 baris)
 - L15 class SyncClient(private val ctx: Context, val host: String, val port: Int)
   - L16 class Item( val rel: String, val name: String, val size: Long, val mtime: Long, val src: String, val tags: List<String>, val coll: String, val fav: Bo…
-  - L39 fun connect(onCode: (String) -> Unit)
-  - L71 fun close()
-  - L80 private fun <T> retry(block: (SecureChannel) -> T): T
-  - L90 fun list(): List<Item>
-  - L114 fun fetch(rel: String, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean)
-  - L143 companion object
-    - L144 private fun serversFile(ctx: Context)
-    - L145 private fun doneFile(ctx: Context)
-    - L148 private fun readServers(ctx: Context): MutableList<Array<String>>
-    - L163 fun tokenFor(ctx: Context, sid: String): String?
-    - L167 fun knows(ctx: Context, sid8: String): Boolean
-    - L171 fun saveToken(ctx: Context, sid: String, name: String, token: String)
-    - L183 fun loadDone(ctx: Context): MutableSet<String>
-    - L196 fun markDone(ctx: Context, key: String)
-- L206 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
-  - L207 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
-  - L217 fun snapshot(): List<Found>
-  - L219 fun start()
-  - L248 fun stop()
-  - L258 private fun next()
-  - L287 private fun done()
+  - L45 fun connect(onCode: (String) -> Unit)
+  - L77 fun close()
+  - L86 private fun <T> retry(block: (SecureChannel) -> T): T
+  - L96 fun list(): List<Item>
+  - L122 fun fetch(rel: String, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean)
+  - L151 companion object
+    - L152 private fun serversFile(ctx: Context)
+    - L153 private fun doneFile(ctx: Context)
+    - L156 private fun readServers(ctx: Context): MutableList<Array<String>>
+    - L171 fun tokenFor(ctx: Context, sid: String): String?
+    - L175 fun knows(ctx: Context, sid8: String): Boolean
+    - L179 fun saveToken(ctx: Context, sid: String, name: String, token: String)
+    - L191 fun loadDone(ctx: Context): MutableSet<String>
+    - L204 fun markDone(ctx: Context, key: String)
+- L214 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
+  - L215 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
+  - L225 fun snapshot(): List<Found>
+  - L227 fun start()
+  - L256 fun stop()
+  - L266 private fun next()
+  - L295 private fun done()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/SyncCore.kt (164 baris)
 - L26 class SyncError(msg: String) : Exception(msg)
@@ -706,85 +717,91 @@ Format: L<baris> deklarasi.
   - L121 companion object
     - L124 fun open(socket: Socket, isServer: Boolean): SecureChannel
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (801 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (880 baris)
 - L36 class SyncPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : SyncServer.Listener
-  - L46 private fun dp(v: Int): Int
-  - L97 override fun onChanged()
-  - L101 override fun onPending()
-  - L107 fun onShow()
-  - L114 fun onHide()
-  - L121 fun endInput()
-  - L133 private fun beginInput()
-  - L147 fun dispose()
-  - L157 fun handleBack(): Boolean
-  - L175 private fun closeClient()
-  - L181 private fun stopDiscovery()
-  - L192 private fun round(color: Int, radius: Float): GradientDrawable
-  - L199 private fun chipLp(): LinearLayout.LayoutParams
-  - L205 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L220 private fun setStatus(msg: String)
-  - L224 private fun hideBar()
-  - L231 private fun styleInput(et: EditText)
-  - L244 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
-  - L280 private fun textLine(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L292 private fun render()
-  - L305 private fun fmtSize(b: Long): String
-  - L314 private fun renderHome()
-  - L399 private fun updateChrome()
-  - L446 private fun toggleServer()
-  - L451 private fun showTrusted()
-  - L484 private fun toggleDiscovery()
-  - L495 private fun askIp()
-  - L506 private fun connectTo(host: String, port: Int)
-  - L551 private fun disconnect()
-  - L561 private fun reloadList()
-  - L590 private fun keyOf(it: SyncClient.Item): String
-  - L593 private fun isDone(it: SyncClient.Item): Boolean
-  - L595 private fun refilter()
-  - L618 private fun selectAll()
-  - L624 private fun showSearch()
-  - L631 private fun uniqueFile(dir: File, name: String): File
-  - L645 private fun copyItems(list: List<SyncClient.Item>)
-  - L707 private fun makeRow(): View
-  - L724 private fun bindRow(v: View, e: SyncClient.Item)
-  - L741 private inner class RowAdapter : BaseAdapter()
-    - L742 override fun getCount(): Int
-    - L743 override fun getItem(position: Int): Any
-    - L744 override fun getItemId(position: Int): Long
-    - L745 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
-  - L752 private fun build(): View
+  - L50 private fun dp(v: Int): Int
+  - L101 override fun onChanged()
+  - L105 override fun onPending()
+  - L111 fun onShow()
+  - L118 fun onHide()
+  - L126 fun offer(dir: File, label: String)
+  - L143 private fun confirmCard(dir: File): View
+  - L171 fun endInput()
+  - L183 private fun beginInput()
+  - L197 fun dispose()
+  - L207 fun handleBack(): Boolean
+  - L230 private fun closeClient()
+  - L236 private fun stopDiscovery()
+  - L247 private fun round(color: Int, radius: Float): GradientDrawable
+  - L254 private fun chipLp(): LinearLayout.LayoutParams
+  - L260 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L275 private fun setStatus(msg: String)
+  - L279 private fun hideBar()
+  - L286 private fun styleInput(et: EditText)
+  - L299 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
+  - L335 private fun textLine(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L347 private fun render()
+  - L360 private fun fmtSize(b: Long): String
+  - L369 private fun renderHome()
+  - L475 private fun updateChrome()
+  - L522 private fun toggleServer()
+  - L527 private fun showTrusted()
+  - L560 private fun toggleDiscovery()
+  - L571 private fun askIp()
+  - L582 private fun connectTo(host: String, port: Int)
+  - L630 private fun disconnect()
+  - L640 private fun reloadList()
+  - L669 private fun keyOf(it: SyncClient.Item): String
+  - L672 private fun isDone(it: SyncClient.Item): Boolean
+  - L674 private fun refilter()
+  - L697 private fun selectAll()
+  - L703 private fun showSearch()
+  - L710 private fun uniqueFile(dir: File, name: String): File
+  - L724 private fun copyItems(list: List<SyncClient.Item>)
+  - L786 private fun makeRow(): View
+  - L803 private fun bindRow(v: View, e: SyncClient.Item)
+  - L820 private inner class RowAdapter : BaseAdapter()
+    - L821 override fun getCount(): Int
+    - L822 override fun getItem(position: Int): Any
+    - L823 override fun getItemId(position: Int): Long
+    - L824 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L831 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (425 baris)
-- L29 object SyncServer
-  - L35 class Pending(val id: String, val name: String, val code: String)
-    - L41 fun resolve(ok: Boolean)
-    - L46 fun await(ms: Long): Boolean
-  - L55 class Trusted(val id: String, val name: String, val hash: String)
-  - L57 interface Listener
-    - L58 fun onChanged()
-    - L59 fun onPending()
-  - L95 fun activeCount(): Int
-  - L97 private fun changed()
-  - L101 private fun touch()
-  - L108 fun start(ctx: Context)
-  - L140 fun stop()
-  - L155 private fun watchdog()
-  - L169 private fun acceptLoop(ss: ServerSocket)
-  - L205 private fun registerNsd()
-  - L226 private fun unregisterNsd()
-  - L237 fun addresses(): List<String>
-  - L263 fun trusted(ctx: Context): List<Trusted>
-  - L278 private fun writeTrust(ctx: Context, list: List<Trusted>)
-  - L288 fun revoke(ctx: Context, id: String)
-  - L294 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
-  - L300 private fun verify(ctx: Context, id: String, token: String): Boolean
-  - L309 private fun newToken(): String
-  - L319 private fun okJson(): JSONObject
-  - L320 private fun errJson(m: String): JSONObject
-  - L322 private fun serve(s: Socket)
-  - L375 private fun sendList(ctx: Context, ch: SecureChannel)
-  - L394 private fun resolve(ctx: Context, rel: String): File?
-  - L404 private fun sendFile(ctx: Context, ch: SecureChannel, rel: String)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (453 baris)
+- L30 object SyncServer
+  - L39 class Pending(val id: String, val name: String, val code: String)
+    - L45 fun resolve(ok: Boolean)
+    - L50 fun await(ms: Long): Boolean
+  - L59 class Trusted(val id: String, val name: String, val hash: String)
+  - L61 interface Listener
+    - L62 fun onChanged()
+    - L63 fun onPending()
+  - L99 fun activeCount(): Int
+  - L101 private fun changed()
+  - L105 private fun touch()
+  - L112 fun shareDir(ctx: Context): File?
+  - L114 fun shareLabel(ctx: Context): String
+  - L116 fun scopeOf(ctx: Context, dir: File): ShareScope
+  - L118 private fun scope(ctx: Context): ShareScope
+  - L120 fun setShare(ctx: Context, dir: File?, label: String)
+  - L134 fun start(ctx: Context)
+  - L166 fun stop()
+  - L181 private fun watchdog()
+  - L195 private fun acceptLoop(ss: ServerSocket)
+  - L231 private fun registerNsd()
+  - L252 private fun unregisterNsd()
+  - L263 fun addresses(): List<String>
+  - L289 fun trusted(ctx: Context): List<Trusted>
+  - L304 private fun writeTrust(ctx: Context, list: List<Trusted>)
+  - L314 fun revoke(ctx: Context, id: String)
+  - L320 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
+  - L326 private fun verify(ctx: Context, id: String, token: String): Boolean
+  - L335 private fun newToken(): String
+  - L345 private fun okJson(): JSONObject
+  - L346 private fun errJson(m: String): JSONObject
+  - L348 private fun serve(s: Socket)
+  - L401 private fun sendList(ctx: Context, ch: SecureChannel)
+  - L432 private fun sendFile(ctx: Context, ch: SecureChannel, rel: String)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Themes.kt (177 baris)
 - L5 class Palette( val bg: Int, val display: Int, val displaySub: Int, val digitBg: Int, val digitFg: Int, val funcBg: Int, val funcFg: Int, val opBg: Int…
@@ -906,6 +923,13 @@ Format: L<baris> deklarasi.
   - L55 fun storePersistsAndRejectsDuplicate()
   - L65 fun sessionChangesAfterFiveHours()
   - L79 fun pagination()
+
+## app/src/test/java/com/emrobinso/overlaycalc/ShareScopeTest.kt (72 baris)
+- L13 class ShareScopeTest
+  - L17 private fun file(dir: File, rel: String): File
+  - L25 fun onlyFilesInsideSharedFolder()
+  - L48 fun subfolderOfVaultKeepsVaultPathsAndBlocksSiblings()
+  - L62 fun appPrivateDataIsNeverShared()
 
 ## client-kit/VaultClient.kt (326 baris)
 - L22 data class VaultFile( val uri: Uri, val name: String, val relPath: String, val mime: String, val size: Long, val modified: Long, val addedAt: Long, va…
