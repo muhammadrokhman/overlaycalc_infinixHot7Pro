@@ -576,6 +576,17 @@ Format: L<baris> deklarasi.
   - L106 fun bkView(c: Context): Int
   - L112 fun setBkView(c: Context, v: Int)
 
+## app/src/main/java/com/emrobinso/overlaycalc/Resume.kt (84 baris)
+- L11 object Resume
+  - L14 fun hex(b: ByteArray): String
+  - L16 fun key(s: String): String
+  - L19 class Part(dir: File, id: String)
+    - L28 fun offsetFor(size: Long, mtime: Long): Long
+    - L36 fun discard()
+  - L42 private fun readInto(ins: InputStream, count: Long, md: MessageDigest, onChunk: (ByteArray, Int) -> Unit)
+  - L55 fun send(f: File, off: Long, size: Long, onChunk: (ByteArray, Int) -> Unit): String
+  - L68 fun receive(part: File, off: Long, size: Long, next: () -> ByteArray, onBytes: (Long) -> Unit): String
+
 ## app/src/main/java/com/emrobinso/overlaycalc/SecretHost.kt (217 baris)
 - L18 class SecretHost( private val ctx: Context, private val p: Palette, setWindowFocusable: (Boolean) -> Unit, requestPermission: () -> Unit ) : Panel
   - L24 private class Tab(val icon: String, val label: String, val content: View)
@@ -675,30 +686,85 @@ Format: L<baris> deklarasi.
   - L741 private fun serveFile(outs: OutputStream, ip: String, base: File, req: Req)
   - L815 private fun receive(ins: InputStream, outs: OutputStream, ip: String, base: File, req: Req)
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (299 baris)
-- L15 class SyncClient(private val ctx: Context, val host: String, val port: Int)
-  - L16 class Item( val rel: String, val name: String, val size: Long, val mtime: Long, val src: String, val tags: List<String>, val coll: String, val fav: Bo…
+## app/src/main/java/com/emrobinso/overlaycalc/SyncBrowser.kt (926 baris)
+- L42 class SyncBrowser( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val onDisconnect: () -…
+  - L48 private class Folder(val key: String, val label: String, val count: Int)
+  - L52 private fun dp(v: Int): Int
+  - L123 fun start(c: SyncClient, items: List<SyncClient.Item>)
+  - L150 fun stop()
+  - L171 fun dispose()
+  - L179 fun onHide()
+  - L184 fun handleBack(): Boolean
+  - L203 fun status(msg: String)
+  - L209 private fun extOf(name: String): String
+  - L211 private fun typeOf(name: String): Int
+  - L222 private fun glyph(name: String): String
+  - L230 private fun keyOf(it: SyncClient.Item): String
+  - L233 private fun isDone(it: SyncClient.Item): Boolean
+  - L235 private fun groupKey(e: SyncClient.Item): String
+  - L243 private fun groupLabel(key: String): String
+  - L250 private fun refilter()
+  - L295 private fun updateChrome()
+  - L354 private fun reload()
+  - L385 private fun uniqueFile(dir: File, name: String): File
+  - L395 private fun previewFile(item: SyncClient.Item): File
+  - L398 private fun progress(head: String): (Long, Long) -> Unit
+  - L411 private fun task(work: () -> String, after: () -> Unit = {})
+  - L435 private fun copyItems(list: List<SyncClient.Item>)
+  - L481 private fun preview(item: SyncClient.Item)
+  - L507 private fun showPreview(item: SyncClient.Item, f: File)
+  - L523 private fun hidePreview()
+  - L530 private fun showInfo(items: List<SyncClient.Item>)
+  - L559 private fun openBar()
+  - L564 private fun hideBar()
+  - L571 private fun confirm(msg: String, okLabel: String, ok: () -> Unit)
+  - L587 private fun showSearch()
+  - L626 private fun beginInput()
+  - L640 fun endInput()
+  - L655 private fun loadThumb(src: SyncClient, item: SyncClient.Item, key: String): Bitmap?
+  - L680 private fun bindThumb(fl: FrameLayout, e: SyncClient.Item)
+  - L723 private fun round(color: Int, radius: Float): GradientDrawable
+  - L730 private fun chipLp(): LinearLayout.LayoutParams
+  - L736 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L751 private fun text(size: Float, lines: Int, ell: TextUtils.TruncateAt): TextView
+  - L759 private fun wrap(): LinearLayout.LayoutParams
+  - L762 private fun thumbDp(): Int
+  - L768 private fun thumbView(): FrameLayout
+  - L790 private fun makeCell(): LinearLayout
+  - L813 private inner class ItemAdapter : BaseAdapter()
+    - L814 override fun getCount(): Int
+    - L815 override fun getItem(position: Int): Any
+    - L816 override fun getItemId(position: Int): Long
+    - L817 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L859 private fun toggle(rel: String)
+  - L864 private fun build(): View
+
+## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (346 baris)
+- L14 class SyncClient(private val ctx: Context, val host: String, val port: Int)
+  - L15 class Item( val rel: String, val name: String, val size: Long, val mtime: Long, val src: String, val tags: List<String>, val coll: String, val fav: Bo…
   - L45 fun connect(onCode: (String) -> Unit)
-  - L77 fun close()
-  - L86 private fun <T> retry(block: (SecureChannel) -> T): T
-  - L96 fun list(): List<Item>
-  - L122 fun fetch(rel: String, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean)
-  - L151 companion object
-    - L152 private fun serversFile(ctx: Context)
-    - L153 private fun doneFile(ctx: Context)
-    - L156 private fun readServers(ctx: Context): MutableList<Array<String>>
-    - L171 fun tokenFor(ctx: Context, sid: String): String?
-    - L175 fun knows(ctx: Context, sid8: String): Boolean
-    - L179 fun saveToken(ctx: Context, sid: String, name: String, token: String)
-    - L191 fun loadDone(ctx: Context): MutableSet<String>
-    - L204 fun markDone(ctx: Context, key: String)
-- L214 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
-  - L215 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
-  - L225 fun snapshot(): List<Found>
-  - L227 fun start()
-  - L256 fun stop()
-  - L266 private fun next()
-  - L295 private fun done()
+  - L78 fun close()
+  - L87 private fun <T> retry(block: (SecureChannel) -> T): T
+  - L97 fun list(): List<Item>
+  - L123 fun thumb(rel: String, size: Int): ByteArray?
+  - L134 fun fetch(item: Item, partDir: File, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean)
+  - L159 private fun download( c: SecureChannel, item: Item, part: Resume.Part, dest: File, onBytes: (Long, Long) -> Unit, cancel: AtomicBoolean )
+  - L198 companion object
+    - L199 private fun serversFile(ctx: Context)
+    - L200 private fun doneFile(ctx: Context)
+    - L203 private fun readServers(ctx: Context): MutableList<Array<String>>
+    - L218 fun tokenFor(ctx: Context, sid: String): String?
+    - L222 fun knows(ctx: Context, sid8: String): Boolean
+    - L226 fun saveToken(ctx: Context, sid: String, name: String, token: String)
+    - L238 fun loadDone(ctx: Context): MutableSet<String>
+    - L251 fun markDone(ctx: Context, key: String)
+- L261 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
+  - L262 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
+  - L272 fun snapshot(): List<Found>
+  - L274 fun start()
+  - L303 fun stop()
+  - L313 private fun next()
+  - L342 private fun done()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/SyncCore.kt (164 baris)
 - L26 class SyncError(msg: String) : Exception(msg)
@@ -717,91 +783,76 @@ Format: L<baris> deklarasi.
   - L121 companion object
     - L124 fun open(socket: Socket, isServer: Boolean): SecureChannel
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (880 baris)
-- L36 class SyncPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : SyncServer.Listener
-  - L50 private fun dp(v: Int): Int
-  - L101 override fun onChanged()
-  - L105 override fun onPending()
-  - L111 fun onShow()
-  - L118 fun onHide()
-  - L126 fun offer(dir: File, label: String)
-  - L143 private fun confirmCard(dir: File): View
-  - L171 fun endInput()
-  - L183 private fun beginInput()
-  - L197 fun dispose()
-  - L207 fun handleBack(): Boolean
-  - L230 private fun closeClient()
-  - L236 private fun stopDiscovery()
-  - L247 private fun round(color: Int, radius: Float): GradientDrawable
-  - L254 private fun chipLp(): LinearLayout.LayoutParams
-  - L260 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L275 private fun setStatus(msg: String)
-  - L279 private fun hideBar()
-  - L286 private fun styleInput(et: EditText)
-  - L299 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
-  - L335 private fun textLine(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L347 private fun render()
-  - L360 private fun fmtSize(b: Long): String
-  - L369 private fun renderHome()
-  - L475 private fun updateChrome()
-  - L522 private fun toggleServer()
-  - L527 private fun showTrusted()
-  - L560 private fun toggleDiscovery()
-  - L571 private fun askIp()
-  - L582 private fun connectTo(host: String, port: Int)
-  - L630 private fun disconnect()
-  - L640 private fun reloadList()
-  - L669 private fun keyOf(it: SyncClient.Item): String
-  - L672 private fun isDone(it: SyncClient.Item): Boolean
-  - L674 private fun refilter()
-  - L697 private fun selectAll()
-  - L703 private fun showSearch()
-  - L710 private fun uniqueFile(dir: File, name: String): File
-  - L724 private fun copyItems(list: List<SyncClient.Item>)
-  - L786 private fun makeRow(): View
-  - L803 private fun bindRow(v: View, e: SyncClient.Item)
-  - L820 private inner class RowAdapter : BaseAdapter()
-    - L821 override fun getCount(): Int
-    - L822 override fun getItem(position: Int): Any
-    - L823 override fun getItemId(position: Int): Long
-    - L824 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
-  - L831 private fun build(): View
+## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (611 baris)
+- L32 class SyncPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : SyncServer.Listener
+  - L46 private fun dp(v: Int): Int
+  - L87 override fun onChanged()
+  - L91 override fun onPending()
+  - L97 fun onShow()
+  - L104 fun onHide()
+  - L113 fun offer(dir: File, label: String)
+  - L130 private fun confirmCard(dir: File): View
+  - L158 fun endInput()
+  - L171 private fun beginInput()
+  - L185 fun dispose()
+  - L196 fun handleBack(): Boolean
+  - L211 private fun closeClient()
+  - L217 private fun stopDiscovery()
+  - L228 private fun round(color: Int, radius: Float): GradientDrawable
+  - L235 private fun chipLp(): LinearLayout.LayoutParams
+  - L241 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L256 private fun setStatus(msg: String)
+  - L260 private fun hideBar()
+  - L267 private fun styleInput(et: EditText)
+  - L280 private fun showInput(label: String, initial: String, ok: (String) -> Unit)
+  - L316 private fun textLine(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L328 private fun render()
+  - L335 private fun renderHome()
+  - L441 private fun updateChrome()
+  - L465 private fun toggleServer()
+  - L470 private fun showTrusted()
+  - L503 private fun toggleDiscovery()
+  - L514 private fun askIp()
+  - L525 private fun connectTo(host: String, port: Int)
+  - L567 private fun disconnect()
+  - L574 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (453 baris)
-- L30 object SyncServer
-  - L39 class Pending(val id: String, val name: String, val code: String)
-    - L45 fun resolve(ok: Boolean)
-    - L50 fun await(ms: Long): Boolean
-  - L59 class Trusted(val id: String, val name: String, val hash: String)
-  - L61 interface Listener
-    - L62 fun onChanged()
-    - L63 fun onPending()
-  - L99 fun activeCount(): Int
-  - L101 private fun changed()
-  - L105 private fun touch()
-  - L112 fun shareDir(ctx: Context): File?
-  - L114 fun shareLabel(ctx: Context): String
-  - L116 fun scopeOf(ctx: Context, dir: File): ShareScope
-  - L118 private fun scope(ctx: Context): ShareScope
-  - L120 fun setShare(ctx: Context, dir: File?, label: String)
-  - L134 fun start(ctx: Context)
-  - L166 fun stop()
-  - L181 private fun watchdog()
-  - L195 private fun acceptLoop(ss: ServerSocket)
-  - L231 private fun registerNsd()
-  - L252 private fun unregisterNsd()
-  - L263 fun addresses(): List<String>
-  - L289 fun trusted(ctx: Context): List<Trusted>
-  - L304 private fun writeTrust(ctx: Context, list: List<Trusted>)
-  - L314 fun revoke(ctx: Context, id: String)
-  - L320 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
-  - L326 private fun verify(ctx: Context, id: String, token: String): Boolean
-  - L335 private fun newToken(): String
-  - L345 private fun okJson(): JSONObject
-  - L346 private fun errJson(m: String): JSONObject
-  - L348 private fun serve(s: Socket)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (464 baris)
+- L29 object SyncServer
+  - L38 class Pending(val id: String, val name: String, val code: String)
+    - L44 fun resolve(ok: Boolean)
+    - L49 fun await(ms: Long): Boolean
+  - L58 class Trusted(val id: String, val name: String, val hash: String)
+  - L60 interface Listener
+    - L61 fun onChanged()
+    - L62 fun onPending()
+  - L98 fun activeCount(): Int
+  - L100 private fun changed()
+  - L104 private fun touch()
+  - L111 fun shareDir(ctx: Context): File?
+  - L113 fun shareLabel(ctx: Context): String
+  - L115 fun scopeOf(ctx: Context, dir: File): ShareScope
+  - L117 private fun scope(ctx: Context): ShareScope
+  - L119 fun setShare(ctx: Context, dir: File?, label: String)
+  - L133 fun start(ctx: Context)
+  - L165 fun stop()
+  - L180 private fun watchdog()
+  - L194 private fun acceptLoop(ss: ServerSocket)
+  - L230 private fun registerNsd()
+  - L251 private fun unregisterNsd()
+  - L262 fun addresses(): List<String>
+  - L288 fun trusted(ctx: Context): List<Trusted>
+  - L303 private fun writeTrust(ctx: Context, list: List<Trusted>)
+  - L313 fun revoke(ctx: Context, id: String)
+  - L319 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
+  - L325 private fun verify(ctx: Context, id: String, token: String): Boolean
+  - L334 private fun newToken(): String
+  - L344 private fun okJson(): JSONObject
+  - L345 private fun errJson(m: String): JSONObject
+  - L347 private fun serve(s: Socket)
   - L401 private fun sendList(ctx: Context, ch: SecureChannel)
-  - L432 private fun sendFile(ctx: Context, ch: SecureChannel, rel: String)
+  - L432 private fun sendThumb(ctx: Context, ch: SecureChannel, r: JSONObject)
+  - L443 private fun sendFile(ctx: Context, ch: SecureChannel, r: JSONObject)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Themes.kt (177 baris)
 - L5 class Palette( val bg: Int, val display: Int, val displaySub: Int, val digitBg: Int, val digitFg: Int, val funcBg: Int, val funcFg: Int, val opBg: Int…
@@ -923,6 +974,12 @@ Format: L<baris> deklarasi.
   - L55 fun storePersistsAndRejectsDuplicate()
   - L65 fun sessionChangesAfterFiveHours()
   - L79 fun pagination()
+
+## app/src/test/java/com/emrobinso/overlaycalc/ResumeTest.kt (54 baris)
+- L10 class ResumeTest
+  - L16 private fun chunks(from: Int, to: Int): () -> ByteArray
+  - L28 fun interruptedTransferContinuesAndMatchesSource()
+  - L46 fun changedSourceStartsOver()
 
 ## app/src/test/java/com/emrobinso/overlaycalc/ShareScopeTest.kt (72 baris)
 - L13 class ShareScopeTest
