@@ -211,6 +211,19 @@ class SharePanel(
             box.addView(line("Galat: ${ShareServer.lastError}", 11f, p.displaySub))
         }
 
+        val shared = ShareServer.notes.size
+        if (running && shared > 0) {
+            box.addView(line("Catatan dibagikan ke browser: $shared (halaman /n)", 12f, p.display, true))
+            box.addView(
+                chipRow(
+                    chip("Berhenti bagikan catatan", false) {
+                        ShareServer.notes = emptyList()
+                        render()
+                    }
+                )
+            )
+        }
+
         // konfirmasi folder baru
         val cand = candidate
         if (cand != null) {

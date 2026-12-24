@@ -32,6 +32,8 @@ object SyncServer {
     private const val IDLE_MS = 15 * 60 * 1000L
     private const val MAX_CONN = 6
     private const val MAX_LIST = 5000
+    const val MAX_PUSH_BYTES = 900_000
+    const val MAX_PUSH_NOTES = 100
     private const val KEY_DIR = "sync_share_dir"
     private const val KEY_LABEL = "sync_share_label"
 
@@ -51,6 +53,29 @@ object SyncServer {
                 latch.await(ms, TimeUnit.MILLISECONDS) && allowed
             } catch (e: InterruptedException) {
                 false
+            }
+        }
+    }
+
+    /** Catatan yang dikirim HP lain dan menunggu diterima atau ditolak. */
+    class NotePush(val name: String, val code: String, val notes: List<NotesTransfer.Note>) {
+        private val latch = CountDownLatch(1)
+
+        /** Papan tujuan bila diterima; null berarti ditolak. */
+        @Volatile
+        var board: String? = null
+            private set
+
+        fun resolve(toBoard: String?) {
+            board = toBoard
+            latch.countDown()
+        }
+
+        fun await(ms: Long): String? {
+            return try {
+                if (latch.await(ms, TimeUnit.MILLISECONDS)) board else null
+            } catch (e: InterruptedException) {
+                null
             }
         }
     }
@@ -86,6 +111,12 @@ object SyncServer {
         private set
 
     val pending = CopyOnWriteArrayList<Pending>()
+    val pushes = CopyOnWriteArrayList<NotePush>()
+
+    /** Hidup hanya untuk menerima catatan: daftar dan unduhan file ditolak. */
+    @Volatile
+    var notesOnly = false
+        private set
     private val active = AtomicInteger(0)
     private val denied = ConcurrentHashMap<String, Long>()
     private var appCtx: Context? = null
@@ -130,8 +161,16 @@ object SyncServer {
     // ---------- siklus hidup ----------
 
     @Synchronized
-    fun start(ctx: Context) {
-        if (running || starting) return
+    fun start(ctx: Context, receiveOnly: Boolean = false) {
+        if (running || starting) {
+            // sumber penuh tidak pernah diturunkan; mode terima bisa dinaikkan jadi sumber penuh
+            if (!receiveOnly && notesOnly) {
+                notesOnly = false
+                changed()
+            }
+            return
+        }
+        notesOnly = receiveOnly
         starting = true
         lastError = ""
         appCtx = ctx.applicationContext
@@ -174,6 +213,8 @@ object SyncServer {
         unregisterNsd()
         for (p in pending) p.resolve(false)
         pending.clear()
+        for (p in pushes) p.resolve(null)
+        pushes.clear()
         if (wasRunning) changed()
     }
 
@@ -354,10 +395,20 @@ object SyncServer {
         val cid = SyncId.clean(hello.optString("id"), 64)
         val cname = SyncId.clean(hello.optString("name"), 40).ifEmpty { "HP lain" }
         if (cid.isEmpty()) return
-        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)).put("v", 2))
+        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)).put("v", 3))
 
+        ch.maxFrame = MAX_PUSH_BYTES + 200_000
         val auth = ch.recvJson()
+        ch.maxFrame = 64 * 1024
+        if (auth.optString("op") == "push") {
+            receivePush(ctx, ch, cid, cname, auth.optString("data"))
+            return
+        }
         if (auth.optString("op") != "auth") return
+        if (notesOnly) {
+            ch.sendJson(errJson("HP ini hanya sedang menerima catatan"))
+            return
+        }
         if (verify(ctx, cid, auth.optString("token"))) {
             ch.sendJson(okJson())
         } else {
@@ -388,6 +439,7 @@ object SyncServer {
         while (running) {
             val r = ch.recvJson()
             touch()
+            if (notesOnly) return
             when (r.optString("op")) {
                 "list" -> sendList(ctx, ch)
                 "get" -> sendFile(ctx, ch, r)
@@ -396,6 +448,36 @@ object SyncServer {
                 else -> ch.sendJson(errJson("Perintah tidak dikenal"))
             }
         }
+    }
+
+    /** Kiriman catatan tidak memakai kepercayaan: setiap kiriman harus diterima pemilik HP. */
+    private fun receivePush(ctx: Context, ch: SecureChannel, cid: String, cname: String, data: String) {
+        val parsed = NotesTransfer.parse(data)
+        val notes = parsed.notes
+        if (notes == null || notes.isEmpty() || notes.size > MAX_PUSH_NOTES) {
+            ch.sendJson(errJson(parsed.error ?: "Jumlah catatan tidak valid"))
+            return
+        }
+        val last = denied[cid] ?: 0L
+        if (System.currentTimeMillis() - last < 5000 || pushes.size >= 3) {
+            ch.sendJson(errJson("Sibuk, coba lagi sebentar"))
+            return
+        }
+        val push = NotePush(cname, ch.code, notes)
+        pushes.add(push)
+        touch()
+        listener?.onPending()
+        changed()
+        val board = push.await(60000)
+        pushes.remove(push)
+        changed()
+        if (board == null) {
+            denied[cid] = System.currentTimeMillis()
+            ch.sendJson(errJson("Ditolak atau waktu habis"))
+            return
+        }
+        val added = NotesTransfer.apply(ctx, board, notes, false).first
+        ch.sendJson(okJson().put("added", added).put("skipped", notes.size - added))
     }
 
     private fun sendList(ctx: Context, ch: SecureChannel) {

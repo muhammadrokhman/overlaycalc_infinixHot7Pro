@@ -69,6 +69,10 @@ class ClipPanel(
     private var tagFilter: String? = null
     private var query = ""
     private var activeName: String? = null
+    private val picked = LinkedHashSet<String>()
+    private var discovery: SyncDiscovery? = null
+    private var sending: SyncClient? = null
+    private var shownPush: SyncServer.NotePush? = null
     private var inputView: EditText? = null
     private val tagFile = File(ctx.filesDir, "$dirName.tags")
     private val tagRow = ChipBar(ctx)
@@ -89,6 +93,17 @@ class ClipPanel(
     private val adapter = ClipAdapter()
 
     override val view: View = build()
+
+    /** Di mode biasa (papan "Klip") kiriman masuk ditanyakan di sini; di mode rahasia lewat tab Sinkron. */
+    private val pushPoll = object : Runnable {
+        override fun run() {
+            if (disposed) return
+            val push = SyncServer.pushes.firstOrNull()
+            if (push != null && push !== shownPush && editing == null) showPush(push)
+            if (push == null && shownPush != null) hideBar()
+            handler.postDelayed(this, 1000)
+        }
+    }
 
     private val changedReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context?, i: android.content.Intent?) {
@@ -116,6 +131,7 @@ class ClipPanel(
     init {
         dir.mkdirs()
         reload()
+        if (dirName == "klip") handler.post(pushPoll)
     }
 
     // ---------- siklus hidup ----------
@@ -128,6 +144,11 @@ class ClipPanel(
         }
         saveCurrent()
         handler.removeCallbacksAndMessages(null)
+        stopDiscovery()
+        sending?.let { c -> Thread { c.close() }.start() }
+        sending = null
+        // mode terima hanya berlaku selama papan ini terbuka
+        if (SyncServer.notesOnly) SyncServer.stop()
         if (inputActive) {
             inputActive = false
             try {
@@ -145,6 +166,10 @@ class ClipPanel(
         }
         if (editing != null) {
             saveAndClose()
+            return true
+        }
+        if (picked.isNotEmpty()) {
+            clearPicked()
             return true
         }
         return false
@@ -553,6 +578,14 @@ class ClipPanel(
             hideBar()
             shareText(c.text)
         }, chipLp())
+        row.addView(chip("📤 Kirim ke HP", false) { chooseTarget(listOf(c)) }, chipLp())
+        if (ShareServer.running) {
+            row.addView(chip("🌐 Di browser", false) { showInBrowser(listOf(c)) }, chipLp())
+        }
+        row.addView(chip("☑ Pilih", false) {
+            hideBar()
+            togglePick(c.file.name)
+        }, chipLp())
         row.addView(chip("Hapus", false) {
             hideBar()
             c.file.delete()
@@ -574,6 +607,197 @@ class ClipPanel(
         } catch (e: Exception) {
             flash("Gagal menduplikat")
         }
+    }
+
+    // ---------- pilih banyak & kirim ke HP lain ----------
+
+    private fun togglePick(name: String) {
+        if (!picked.remove(name)) picked.add(name)
+        if (picked.isEmpty()) clearPicked() else showPickBar()
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun clearPicked() {
+        picked.clear()
+        hideBar()
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun pickedClips(): List<Clip> = items.filter { it.file.name in picked }
+
+    private fun showPickBar() {
+        hideBar()
+        barHost.visibility = View.VISIBLE
+        val row = LinearLayout(ctx)
+        row.addView(chip("📤 Kirim ke HP (${picked.size})", true) { chooseTarget(pickedClips()) }, chipLp())
+        if (ShareServer.running) {
+            row.addView(chip("🌐 Di browser", false) { showInBrowser(pickedClips()) }, chipLp())
+        }
+        row.addView(chip("Semua", false) {
+            shown.forEach { picked.add(it.file.name) }
+            showPickBar()
+            adapter.notifyDataSetChanged()
+        }, chipLp())
+        row.addView(chip("Batal pilih", false) { clearPicked() }, chipLp())
+        barHost.addView(ChipBar.fromRow(ctx, row))
+    }
+
+    private fun toNote(c: Clip): NotesTransfer.Note {
+        val stem = c.file.name.removeSuffix(".txt")
+        return NotesTransfer.Note(
+            stem, c.text, c.tags, c.pinned, stem.toLongOrNull() ?: c.mtime, c.mtime, c.ownTitle
+        )
+    }
+
+    private fun showInBrowser(list: List<Clip>) {
+        ShareServer.notes = list.map { toNote(it) }
+        picked.clear()
+        hideBar()
+        adapter.notifyDataSetChanged()
+        flash("${list.size} $noun bisa dibuka di alamat Server + /n")
+    }
+
+    private fun stopDiscovery() {
+        val d = discovery ?: return
+        discovery = null
+        try {
+            d.stop()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun note(text: String): TextView {
+        val tv = TextView(ctx)
+        tv.text = text
+        tv.setTextColor(p.display)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        tv.setPadding(dp(4), dp(2), dp(4), dp(2))
+        return tv
+    }
+
+    private fun chooseTarget(list: List<Clip>) {
+        hideBar()
+        if (list.isEmpty()) return
+        if (list.size > SyncServer.MAX_PUSH_NOTES) {
+            flash("Maksimal ${SyncServer.MAX_PUSH_NOTES} sekali kirim")
+            return
+        }
+        val json = NotesTransfer.toJson(dirName, list.map { toNote(it) }, "")
+        if (json.toByteArray(Charsets.UTF_8).size > SyncServer.MAX_PUSH_BYTES) {
+            flash("Terlalu besar, kirim lebih sedikit")
+            return
+        }
+        barHost.visibility = View.VISIBLE
+        barHost.addView(note("Kirim ${list.size} $noun ke HP yang sedang menerima atau mengaktifkan Sinkron:"))
+        val row = LinearLayout(ctx)
+        val devices = ChipBar(ctx)
+        val d = SyncDiscovery(ctx) {
+            handler.post {
+                val cur = discovery ?: return@post
+                devices.removeAllViews()
+                for (f in cur.snapshot()) {
+                    devices.addView(chip("📱 ${f.label}", true) { send(f.host, f.port, json) }, chipLp())
+                }
+            }
+        }
+        discovery = d
+        d.start()
+        row.addView(chip("Masukkan IP", false) { askTargetIp(json) }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        barHost.addView(devices)
+        barHost.addView(row)
+    }
+
+    private fun askTargetIp(json: String) {
+        hideBar()
+        barHost.visibility = View.VISIBLE
+        val row = LinearLayout(ctx)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val et = EditText(ctx)
+        et.hint = "Alamat HP tujuan, mis. 192.168.1.5"
+        et.setHintTextColor(p.displaySub)
+        et.setTextColor(p.digitFg)
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        et.setPadding(dp(10), 0, dp(10), 0)
+        et.background = round(p.digitBg, dp(10).toFloat())
+        et.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) beginInput()
+            false
+        }
+        inputView = et
+        row.addView(et, LinearLayout.LayoutParams(0, dp(34), 1f))
+        row.addView(chip("Kirim", true) {
+            val parts = et.text.toString().trim().split(":")
+            val port = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: SyncServer.PORT
+            if (parts[0].isNotBlank()) send(parts[0].trim(), port, json)
+        }, chipLp())
+        row.addView(chip("Batal", false) { hideBar() }, chipLp())
+        barHost.addView(row)
+        beginInput()
+    }
+
+    private fun send(host: String, port: Int, json: String) {
+        picked.clear()
+        hideBar()
+        adapter.notifyDataSetChanged()
+        if (sending != null) {
+            flash("Masih mengirim…")
+            return
+        }
+        val c = SyncClient(ctx, host, port)
+        sending = c
+        countView.text = "Menyambung ke $host…"
+        Thread {
+            val msg = try {
+                val r = c.push(json) { code ->
+                    handler.post { if (!disposed) countView.text = "Menunggu diterima di HP tujuan · kode $code" }
+                }
+                "Terkirim: ${r.first} ditambahkan" + if (r.second > 0) ", ${r.second} sudah ada" else ""
+            } catch (e: Exception) {
+                "Gagal: ${e.message ?: "tidak tersambung"}"
+            }
+            handler.post {
+                sending = null
+                if (!disposed) countView.text = msg
+            }
+        }.start()
+    }
+
+    private fun showPush(push: SyncServer.NotePush) {
+        hideBar()
+        shownPush = push
+        barHost.visibility = View.VISIBLE
+        val titles = push.notes.take(3).joinToString(", ") {
+            it.title.ifEmpty { NotesTransfer.defaultTitle(it.text) }
+        }
+        barHost.addView(note("${push.name} mengirim ${push.notes.size} catatan (kode ${push.code}): $titles"))
+        val row = LinearLayout(ctx)
+        row.addView(chip("Terima", true) {
+            push.resolve(dirName)
+            hideBar()
+        }, chipLp())
+        row.addView(chip("Tolak", false) {
+            push.resolve(null)
+            hideBar()
+        }, chipLp())
+        barHost.addView(row)
+    }
+
+    private fun toggleReceive() {
+        hideBar()
+        if (SyncServer.running || SyncServer.starting) {
+            if (SyncServer.notesOnly) {
+                SyncServer.stop()
+                flash("Berhenti menerima")
+            } else {
+                flash("Sinkron sudah hidup, kiriman bisa diterima")
+            }
+            return
+        }
+        SyncServer.start(ctx, receiveOnly = true)
+        val ip = SyncServer.addresses().firstOrNull() ?: "belum ada jaringan"
+        flash("Siap menerima sebagai ${SyncId.name(ctx)} · $ip")
     }
 
     private fun shareText(text: String) {
@@ -600,6 +824,10 @@ class ClipPanel(
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         val tag = if (scoped) "terfilter ${src.size}" else "semua ${src.size}"
+        if (dirName != "catatan") {
+            val on = SyncServer.running && SyncServer.notesOnly
+            row.addView(chip(if (on) "📥 Terima dari HP: HIDUP" else "📥 Terima dari HP", on) { toggleReceive() }, chipLp())
+        }
         row.addView(chip("Ekspor → Download ($tag)", true) { exportAsk(src, false) }, chipLp())
         row.addView(chip("Ekspor → Bagikan", false) { exportAsk(src, true) }, chipLp())
         row.addView(chip("Impor", false) {
@@ -743,6 +971,8 @@ class ClipPanel(
     }
 
     private fun hideBar() {
+        stopDiscovery()
+        shownPush = null
         if (activeName != null) {
             activeName = null
             adapter.notifyDataSetChanged()
@@ -796,7 +1026,9 @@ class ClipPanel(
         list.overScrollMode = View.OVER_SCROLL_NEVER
         list.adapter = adapter
         list.setOnItemClickListener { _, _, pos, _ ->
-            if (pos in shown.indices) openEditor(shown[pos].file)
+            if (pos in shown.indices) {
+                if (picked.isNotEmpty()) togglePick(shown[pos].file.name) else openEditor(shown[pos].file)
+            }
         }
         list.setOnItemLongClickListener { _, _, pos, _ ->
             if (pos in shown.indices) showActions(shown[pos])
@@ -928,7 +1160,7 @@ class ClipPanel(
             } else {
                 card = convertView as LinearLayout
             }
-            val hot = c.file.name == activeName
+            val hot = c.file.name == activeName || c.file.name in picked
             val t = card.getChildAt(0) as TextView
             val g = card.getChildAt(1) as TextView
             val m = card.getChildAt(2) as TextView

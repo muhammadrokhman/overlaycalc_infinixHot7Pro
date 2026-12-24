@@ -42,7 +42,7 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
     private var ch: SecureChannel? = null
     private var lastOnCode: (String) -> Unit = {}
 
-    fun connect(onCode: (String) -> Unit) {
+    private fun handshake(onCode: (String) -> Unit): SecureChannel {
         close()
         lastOnCode = onCode
         val s = Socket()
@@ -63,6 +63,30 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
             serverId = h.optString("sid")
             version = h.optInt("v", 1)
             serverName = SyncId.clean(h.optString("sname", host), 40).ifEmpty { host }
+            return c
+        } catch (e: Exception) {
+            close()
+            throw e
+        }
+    }
+
+    /** Kirim catatan (format ekspor JSON); hasilnya (ditambahkan, dilewati). Menunggu keputusan penerima. */
+    fun push(json: String, onCode: (String) -> Unit): Pair<Int, Int> {
+        try {
+            val c = handshake(onCode)
+            if (version < 3) throw SyncError("Aplikasi di HP tujuan perlu diperbarui")
+            c.sendJson(JSONObject().put("op", "push").put("data", json))
+            val r = c.recvJson()
+            if (!r.optBoolean("ok")) throw SyncError(r.optString("err", "Ditolak"))
+            return Pair(r.optInt("added"), r.optInt("skipped"))
+        } finally {
+            close()
+        }
+    }
+
+    fun connect(onCode: (String) -> Unit) {
+        val c = handshake(onCode)
+        try {
             val saved = tokenFor(ctx, serverId) ?: ""
             c.sendJson(JSONObject().put("op", "auth").put("token", saved))
             val r = c.recvJson()

@@ -89,7 +89,11 @@ class SyncPanel(
     }
 
     override fun onPending() {
-        handler.post { if (!disposed) onAttention?.invoke() }
+        handler.post {
+            if (disposed) return@post
+            if (browser.active) browser.status("Ada permintaan masuk dari HP lain: ketuk Putus untuk melihatnya")
+            onAttention?.invoke()
+        }
     }
 
     // ---------- siklus hidup ----------
@@ -125,6 +129,35 @@ class SyncPanel(
         candidateLabel = label
         render()
         homeScroll.scrollTo(0, 0)
+    }
+
+    private fun pushCard(push: SyncServer.NotePush): View {
+        val card = LinearLayout(ctx)
+        card.orientation = LinearLayout.VERTICAL
+        card.setPadding(dp(10), dp(8), dp(10), dp(8))
+        card.background = round(p.digitBg, dp(12).toFloat())
+        val titles = push.notes.take(3).joinToString("\n") {
+            "• " + it.title.ifEmpty { NotesTransfer.defaultTitle(it.text) }
+        }
+        val more = if (push.notes.size > 3) "\n… dan ${push.notes.size - 3} lagi" else ""
+        card.addView(
+            textLine(
+                "${push.name} mengirim ${push.notes.size} catatan. Kode ${push.code}\n$titles$more",
+                12f, p.digitFg, true
+            )
+        )
+        val btns = ChipBar(ctx)
+        fun add(label: String, accent: Boolean, board: String?) {
+            btns.addView(chip(label, accent) {
+                push.resolve(board)
+                handler.postDelayed({ if (!disposed) render() }, 300)
+            }, chipLp())
+        }
+        add("Terima ke Catatan", true, "catatan")
+        add("Terima ke Klip biasa", false, "klip")
+        add("Tolak", false, null)
+        card.addView(btns)
+        return card
     }
 
     private fun confirmCard(dir: File): View {
@@ -339,6 +372,8 @@ class SyncPanel(
         val cand = candidate
         if (cand != null) homeBox.addView(confirmCard(cand))
 
+        for (push in SyncServer.pushes) homeBox.addView(pushCard(push))
+
         homeBox.addView(textLine("Jadikan HP ini sumber", 13f, p.display, true))
         val shared = SyncServer.shareDir(ctx)
         if (shared == null) {
@@ -358,7 +393,9 @@ class SyncPanel(
             }, chipLp())
             homeBox.addView(back)
         }
-        if (SyncServer.running) {
+        if (SyncServer.running && SyncServer.notesOnly) {
+            homeBox.addView(textLine("Sedang hanya menerima catatan. Ketuk \"Izinkan HP lain\" untuk berbagi file.", 12f, p.displaySub))
+        } else if (SyncServer.running) {
             homeBox.addView(textLine("Nama: ${SyncId.name(ctx)}", 12f, p.displaySub))
             val addrs = SyncServer.addresses()
             val at = if (addrs.isEmpty()) {
@@ -452,7 +489,7 @@ class SyncPanel(
                 client?.close()
             }
         } else {
-            val on = SyncServer.running || SyncServer.starting
+            val on = (SyncServer.running || SyncServer.starting) && !SyncServer.notesOnly
             add(if (on) "Izinkan HP lain: HIDUP" else "Izinkan HP lain: MATI", on) { toggleServer() }
             add("Tepercaya (${SyncServer.trusted(ctx).size})") { showTrusted() }
             add(if (discovery == null) "🔍 Cari perangkat" else "■ Berhenti cari", discovery != null) { toggleDiscovery() }
@@ -463,7 +500,7 @@ class SyncPanel(
     // ---------- sumber ----------
 
     private fun toggleServer() {
-        if (SyncServer.running || SyncServer.starting) SyncServer.stop() else SyncServer.start(ctx)
+        if ((SyncServer.running || SyncServer.starting) && !SyncServer.notesOnly) SyncServer.stop() else SyncServer.start(ctx)
         render()
     }
 

@@ -108,6 +108,10 @@ object ShareServer {
     @Volatile
     var approveNew = true
 
+    /** Catatan yang dipilih pemilik HP untuk ditampilkan di browser; hanya disimpan di memori. */
+    @Volatile
+    var notes: List<NotesTransfer.Note> = emptyList()
+
     val log = CopyOnWriteArrayList<LogEntry>()
     val pending = CopyOnWriteArrayList<Pending>()
     private val approved = ConcurrentHashMap.newKeySet<String>()
@@ -207,6 +211,7 @@ object ShareServer {
         approved.clear()
         blocked.clear()
         denied.clear()
+        notes = emptyList()
         if (wasRunning) addLog("-", "SERVER", rootLabel, 0, "berhenti")
         changed()
     }
@@ -446,6 +451,7 @@ object ShareServer {
                 req.method == "GET" && req.path == "/" -> serveList(outs, ip, base, req.query["p"] ?: "")
                 req.method == "GET" && req.path == "/f" -> serveFile(outs, ip, base, req)
                 req.method == "GET" && req.path == "/t" -> serveThumb(outs, ip, base, req)
+                req.method == "GET" && req.path == "/n" -> serveNotes(outs, ip)
                 req.method == "POST" && req.path == "/u" -> receive(ins, outs, ip, base, req)
                 else -> sendText(outs, 404, "Not Found", "Tidak ditemukan")
             }
@@ -633,6 +639,7 @@ init();
         sb.append("#drop{border:2px dashed #999;border-radius:8px;padding:12px;margin:10px 0}")
         sb.append("</style></head><body>")
         sb.append("<h3>").append(esc(rootLabel)).append(" / ").append(esc(curRel)).append("</h3>")
+        if (notes.isNotEmpty()) sb.append("<p><a href=\"/n\">&#128221; Catatan dibagikan (").append(notes.size).append(")</a></p>")
         if (curRel.isNotEmpty()) {
             val up = relOf(base, dir.parentFile ?: dir)
             sb.append("<p><a href=\"/?p=").append(enc(up)).append("\">&larr; naik</a></p>")
@@ -662,6 +669,31 @@ init();
             ), b
         )
         addLog(ip, "LIST", curRel.ifEmpty { "/" }, 0, "200")
+    }
+
+    private fun serveNotes(outs: OutputStream, ip: String) {
+        val list = notes
+        val sb = StringBuilder()
+        sb.append("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>")
+        sb.append("<title>Catatan</title><style>body{font:15px sans-serif;margin:12px;background:#fafafa;color:#222}")
+        sb.append("pre{white-space:pre-wrap;word-break:break-word;background:#eee;border-radius:6px;padding:10px}</style></head><body>")
+        sb.append("<p><a href=\"/\">&larr; berkas</a></p>")
+        if (list.isEmpty()) sb.append("<p>(tidak ada catatan yang dibagikan)</p>")
+        for (n in list) {
+            sb.append("<h3>").append(esc(n.title.ifEmpty { NotesTransfer.defaultTitle(n.text) })).append("</h3>")
+            sb.append("<pre>").append(esc(n.text)).append("</pre>")
+        }
+        sb.append("</body></html>")
+        val b = sb.toString().toByteArray(Charsets.UTF_8)
+        write(
+            outs, 200, "OK",
+            listOf(
+                "Content-Type" to "text/html; charset=utf-8",
+                "Content-Length" to b.size.toString(),
+                "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'"
+            ), b
+        )
+        addLog(ip, "CATATAN", "/n", b.size.toLong(), "200")
     }
 
     private fun serveThumb(outs: OutputStream, ip: String, base: File, req: Req) {
