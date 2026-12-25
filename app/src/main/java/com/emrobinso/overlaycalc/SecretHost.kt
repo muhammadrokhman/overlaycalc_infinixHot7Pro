@@ -35,13 +35,15 @@ class SecretHost(
     private val notes = ClipPanel(ctx, p, setWindowFocusable, "catatan", "📝", "Catatan", "catatan")
     private val sync = SyncPanel(ctx, p, setWindowFocusable)
     private val share = SharePanel(ctx, p)
+    private val chat = ChatPanel(ctx, p, setWindowFocusable)
 
     private val tabs = listOf(
         Tab("📁", "File", files.view),
         Tab("🔒", "Brankas", vault.view),
         Tab("📝", "Catatan", notes.view),
         Tab("📡", "Sinkron", sync.view),
-        Tab("🌐", "Server", share.view)
+        Tab("🌐", "Server", share.view),
+        Tab("💬", "Chat", chat.view)
     )
     private var active = 0
     private val history = ArrayList<Int>()
@@ -53,6 +55,7 @@ class SecretHost(
 
     init {
         renderBar()
+        chat.onUnread = { renderBar() }
         // permintaan masuk dari HP lain: pindah ke tab Sinkron supaya dialog persetujuan terlihat
         sync.onAttention = { if (active != 3) select(3) }
         share.onAttention = { if (active != 4) select(4) }
@@ -74,7 +77,8 @@ class SecretHost(
             1 -> vault.handleBack()
             2 -> notes.handleBack()
             3 -> sync.handleBack()
-            else -> share.handleBack()
+            4 -> share.handleBack()
+            else -> chat.handleBack()
         }
         if (handled) return true
         if (history.isNotEmpty()) {
@@ -91,6 +95,7 @@ class SecretHost(
         notes.endInput()
         sync.endInput()
         share.endInput()
+        chat.endInput()
     }
 
     override fun dispose() {
@@ -99,6 +104,7 @@ class SecretHost(
         notes.dispose()
         sync.dispose()
         share.dispose()
+        chat.dispose()
         ShareServer.stop()
     }
 
@@ -117,7 +123,8 @@ class SecretHost(
             1 -> vault.onHide()
             2 -> notes.onHide()
             3 -> sync.onHide()
-            else -> share.onHide()
+            4 -> share.onHide()
+            else -> chat.onHide()
         }
         tabs[active].content.visibility = View.GONE
         active = i
@@ -125,6 +132,7 @@ class SecretHost(
         if (active == 1) vault.refresh()
         if (active == 3) sync.onShow()
         if (active == 4) share.onShow()
+        if (active == 5) chat.onShow()
         renderBar()
     }
 
@@ -160,7 +168,8 @@ class SecretHost(
             if (isActive) cell.background = round(p.opBg, dp(18).toFloat())
 
             val ic = TextView(ctx)
-            ic.text = t.icon
+            // titik = ada pesan chat yang belum dibaca
+            ic.text = if (i == 5 && Chat.store(ctx).unreadTotal() > 0) t.icon + "•" else t.icon
             ic.gravity = Gravity.CENTER
             ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             ic.setTextColor(if (isActive) p.opFg else p.barFg)

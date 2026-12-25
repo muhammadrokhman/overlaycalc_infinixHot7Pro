@@ -24,6 +24,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -339,9 +340,9 @@ object ShareServer {
         return false
     }
 
-    private fun authorize(ip: String): Boolean {
+    private fun authorize(ip: String, strict: Boolean): Boolean {
         if (ip in blocked) return false
-        if (!approveNew || ip == "127.0.0.1" || ip == "::1" || ip in approved || isLocalIp(ip)) return true
+        if ((!strict && !approveNew) || ip == "127.0.0.1" || ip == "::1" || ip in approved || isLocalIp(ip)) return true
         val d = denied[ip]
         if (d != null && System.currentTimeMillis() - d < 60_000L) return false
         var p: Pending? = null
@@ -429,13 +430,15 @@ object ShareServer {
             sendText(outs, 400, "Bad Request", "Permintaan tidak valid")
             return
         }
-        touch()
-        if (!authorize(ip)) {
+        // pengecekan pesan berkala tidak boleh membuat server hidup selamanya
+        val polling = req.path == "/chat/poll"
+        if (!polling) touch()
+        if (!authorize(ip, req.path == "/chat" || req.path.startsWith("/chat/"))) {
             addLog(ip, req.method, req.path, 0, "ditolak")
             sendText(outs, 403, "Forbidden", "Akses ditolak")
             return
         }
-        touch()
+        if (!polling) touch()
         val base = root
         if (base == null) {
             sendText(outs, 503, "Service Unavailable", "Folder belum dipilih")
@@ -443,6 +446,9 @@ object ShareServer {
         }
         try {
             when {
+                req.method == "GET" && req.path == "/chat" -> serveChat(outs, ip, req)
+                req.method == "GET" && req.path == "/chat/poll" -> chatPoll(outs, ip, req)
+                req.method == "POST" && req.path == "/chat/send" -> chatSend(ins, outs, ip, req)
                 req.method == "GET" && req.path == "/" -> serveList(outs, ip, base, req.query["p"] ?: "")
                 req.method == "GET" && req.path == "/f" -> serveFile(outs, ip, base, req)
                 req.method == "GET" && req.path == "/t" -> serveThumb(outs, ip, base, req)
@@ -452,8 +458,112 @@ object ShareServer {
         } catch (e: IOException) {
             addLog(ip, req.method, req.path, 0, "terputus")
         }
-        touch()
+        if (!polling) touch()
     }
+
+    // ---------- chat ----------
+
+    private val COOKIE = Regex("(?:^|;\\s*)chat=([0-9a-f]{32})(?:;|$)")
+
+    private fun chatId(req: Req): String? = COOKIE.find(req.headers["cookie"] ?: "")?.groupValues?.get(1)
+
+    private fun sendJson(outs: OutputStream, o: JSONObject) {
+        val b = o.toString().toByteArray(Charsets.UTF_8)
+        write(outs, 200, "OK", listOf("Content-Type" to "application/json; charset=utf-8", "Content-Length" to b.size.toString()), b)
+    }
+
+    private fun serveChat(outs: OutputStream, ip: String, req: Req) {
+        val ctx = appCtx ?: return
+        val id = chatId(req) ?: UUID.randomUUID().toString().replace("-", "")
+        Chat.store(ctx).touchConvo("web:$id", "Browser $ip")
+        val b = CHAT_PAGE.toByteArray(Charsets.UTF_8)
+        write(
+            outs, 200, "OK",
+            listOf(
+                "Content-Type" to "text/html; charset=utf-8",
+                "Content-Length" to b.size.toString(),
+                "Set-Cookie" to "chat=$id; Path=/chat; Max-Age=31536000; HttpOnly; SameSite=Strict",
+                "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+            ), b
+        )
+        addLog(ip, "CHAT", "", 0, "200")
+    }
+
+    private fun chatPoll(outs: OutputStream, ip: String, req: Req) {
+        val ctx = appCtx ?: return
+        val id = chatId(req)
+        if (id == null) {
+            sendText(outs, 400, "Bad Request", "Buka /chat dulu")
+            return
+        }
+        val store = Chat.store(ctx)
+        val key = "web:$id"
+        val list = store.messages(key).takeLast(100)
+        val arr = JSONArray()
+        for (m in list) arr.put(JSONObject().put("i", m.id).put("t", m.time).put("me", !m.mine).put("x", m.text))
+        sendJson(outs, JSONObject().put("m", arr))
+        store.markSent(key, list.filter { it.mine && !it.sent }.map { it.id })
+    }
+
+    private fun chatSend(ins: InputStream, outs: OutputStream, ip: String, req: Req) {
+        val ctx = appCtx ?: return
+        val id = chatId(req)
+        val len = req.headers["content-length"]?.toIntOrNull() ?: -1
+        // header khusus: halaman situs lain tidak bisa mengirimnya tanpa izin CORS
+        if (id == null || req.headers["x-chat"] != "1" || len < 1 || len > 8 * 1024) {
+            sendText(outs, 400, "Bad Request", "Pesan tidak valid")
+            return
+        }
+        val buf = ByteArray(len)
+        var got = 0
+        while (got < len) {
+            val n = ins.read(buf, got, len - got)
+            if (n < 0) break
+            got += n
+        }
+        if (got != len) {
+            sendText(outs, 400, "Bad Request", "Tidak lengkap")
+            return
+        }
+        val store = Chat.store(ctx)
+        val key = "web:$id"
+        store.touchConvo(key, "Browser $ip")
+        val ok = store.receive(key, UUID.randomUUID().toString().replace("-", ""), String(buf, Charsets.UTF_8))
+        sendText(outs, if (ok) 200 else 400, if (ok) "OK" else "Bad Request", if (ok) "OK" else "Pesan kosong")
+    }
+
+    private val CHAT_PAGE = """<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>Chat</title><style>
+body{font:15px sans-serif;margin:0;background:#fafafa;color:#222;display:flex;flex-direction:column;height:100vh;height:100dvh}
+#top{padding:8px 12px;border-bottom:1px solid #ddd}#top a{color:#0b57d0;text-decoration:none}#st{color:#777;font-size:12px;margin-left:8px}
+#list{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:80%;padding:7px 10px;border-radius:10px;background:#e8e8e8;align-self:flex-start;white-space:pre-wrap;word-break:break-word}
+.b.me{align-self:flex-end;background:#0b57d0;color:#fff}.b small{display:block;opacity:.65;font-size:10px;margin-top:2px}
+form{display:flex;gap:6px;padding:8px;border-top:1px solid #ddd}textarea{flex:1;font:15px sans-serif;padding:6px;resize:none}button{padding:0 16px}
+</style></head><body>
+<div id=top><a href="/">&larr; Berkas</a><span id=st></span></div>
+<div id=list></div>
+<form id=f><textarea id=t rows=2 maxlength=2000 placeholder="Tulis pesan…"></textarea><button>Kirim</button></form>
+<script>
+var last='',busy=false;
+function ${'$'}(i){return document.getElementById(i)}
+function show(m){
+ var s=m.length?m[m.length-1].i+':'+m.length:'';
+ if(s==last)return;last=s;
+ var box=${'$'}('list');box.innerHTML='';
+ m.forEach(function(x){var d=document.createElement('div');d.className=x.me?'b me':'b';d.textContent=x.x;
+  var h=document.createElement('small');h.textContent=new Date(x.t).toLocaleString();d.appendChild(h);box.appendChild(d)});
+ box.scrollTop=box.scrollHeight}
+function poll(){
+ if(busy)return;busy=true;
+ fetch('/chat/poll').then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){show(j.m);${'$'}('st').textContent=''})
+ .catch(function(){${'$'}('st').textContent='tidak tersambung'}).then(function(){busy=false})}
+${'$'}('f').onsubmit=function(e){e.preventDefault();var v=${'$'}('t').value;if(!v.trim())return;
+ fetch('/chat/send',{method:'POST',headers:{'X-Chat':'1'},body:v}).then(function(r){if(!r.ok)throw r.status;${'$'}('t').value='';poll()})
+ .catch(function(){${'$'}('st').textContent='pesan gagal dikirim'})};
+${'$'}('t').onkeydown=function(e){if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();${'$'}('f').requestSubmit()}};
+poll();setInterval(poll,3000);
+</script></body></html>"""
 
     private fun safe(base: File, rel: String): File? {
         if (rel.indexOf('\u0000') >= 0) return null
@@ -633,6 +743,7 @@ init();
         sb.append("#drop{border:2px dashed #999;border-radius:8px;padding:12px;margin:10px 0}")
         sb.append("</style></head><body>")
         sb.append("<h3>").append(esc(rootLabel)).append(" / ").append(esc(curRel)).append("</h3>")
+        sb.append("<p><a href=\"/chat\">&#128172; Chat dengan pemilik HP</a></p>")
         if (curRel.isNotEmpty()) {
             val up = relOf(base, dir.parentFile ?: dir)
             sb.append("<p><a href=\"/?p=").append(enc(up)).append("\">&larr; naik</a></p>")

@@ -181,8 +181,6 @@ object SyncServer {
                 continue
             }
             active.incrementAndGet()
-            touch()
-            changed()
             pool.execute {
                 try {
                     serve(s)
@@ -193,7 +191,6 @@ object SyncServer {
                         s.close()
                     } catch (e: Exception) {
                     }
-                    changed()
                 }
             }
         }
@@ -333,6 +330,23 @@ object SyncServer {
 
         val auth = ch.recvJson()
         if (auth.optString("op") != "auth") return
+        if (auth.optBoolean("chat")) {
+            val t = trusted(ctx).firstOrNull { it.id == cid }
+            if (t != null) Chat.store(ctx).touchConvo("hp:$cid", cname)
+            Chat.serve(ctx, ch, cid, t?.hash, auth.optString("proof")) { touch() }
+            return
+        }
+        touch()
+        changed()
+        try {
+            serveVault(ctx, s, ch, cid, cname, auth)
+        } finally {
+            // active belum dikurangi di sini; layar Sinkron juga memperbarui diri tiap detik
+            changed()
+        }
+    }
+
+    private fun serveVault(ctx: Context, s: Socket, ch: SecureChannel, cid: String, cname: String, auth: JSONObject) {
         if (verify(ctx, cid, auth.optString("token"))) {
             ch.sendJson(okJson())
         } else {

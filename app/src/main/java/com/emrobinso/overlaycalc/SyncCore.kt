@@ -68,7 +68,9 @@ class SecureChannel private constructor(
     private val dout: DataOutputStream,
     private val key: SecretKeySpec,
     private val sendDir: Int,
-    val code: String
+    val code: String,
+    /** Nilai turunan kunci sesi, untuk mengikat bukti identitas ke sambungan ini. */
+    val binding: String
 ) {
     /** Batas ukuran bingkai yang diterima. Klien menaikkannya untuk menerima daftar besar. */
     var maxFrame: Int = 64 * 1024
@@ -158,7 +160,9 @@ class SecureChannel private constructor(
             val cd = MessageDigest.getInstance("SHA-256").digest(k + "code".toByteArray())
             val num = (((cd[0].toInt() and 0xff) shl 8) or (cd[1].toInt() and 0xff)) % 10000
             val code = String.format(Locale.US, "%04d", num)
-            return SecureChannel(din, dout, SecretKeySpec(k, "AES"), if (isServer) 1 else 0, code)
+            val bind = MessageDigest.getInstance("SHA-256").digest(k + "bind".toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            return SecureChannel(din, dout, SecretKeySpec(k, "AES"), if (isServer) 1 else 0, code, bind)
         }
     }
 }

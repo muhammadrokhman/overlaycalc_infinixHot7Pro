@@ -159,6 +159,9 @@ class SyncClient(private val ctx: Context, val host: String, val port: Int) {
             return out
         }
 
+        /** Pasangan (id, nama) HP sumber yang pernah menyetujui HP ini. */
+        fun peers(ctx: Context): List<Pair<String, String>> = readServers(ctx).map { it[0] to it[1] }
+
         @Synchronized
         fun tokenFor(ctx: Context, sid: String): String? =
             readServers(ctx).firstOrNull { it[0] == sid }?.get(2)
