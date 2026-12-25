@@ -332,8 +332,7 @@ object SyncServer {
         if (auth.optString("op") != "auth") return
         if (auth.optBoolean("chat")) {
             val t = trusted(ctx).firstOrNull { it.id == cid }
-            if (t != null) Chat.store(ctx).touchConvo("hp:$cid", cname)
-            Chat.serve(ctx, ch, cid, t?.hash, auth.optString("proof")) { touch() }
+            Chat.serve(ctx, ch, cid, cname, t?.hash, auth.optString("proof")) { touch() }
             return
         }
         touch()
