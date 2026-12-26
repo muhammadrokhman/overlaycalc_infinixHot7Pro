@@ -1,7 +1,11 @@
 package com.emrobinso.overlaycalc
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -33,6 +37,7 @@ class ClaudePanel(
     private var showHistory = false
     private var page = 1
     private var focused = false
+    private var alarmNote = ""
     private var clipText: String? = null
 
     private val content = LinearLayout(ctx)
@@ -255,6 +260,7 @@ class ClaudePanel(
         sessionRow.addView(countdown, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         sessionRow.addView(alarmBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)))
         add(sessionRow)
+        if (alarmNote.isNotEmpty()) add(text(alarmNote, 11f, p.display))
         updateCountdown()
 
         add(chip(pasteBtn, "Paste", true) { scan() }, dp(34))
@@ -305,8 +311,34 @@ class ClaudePanel(
         val s = ClaudeData.sessions(records).lastOrNull() ?: return
         if (s.end <= System.currentTimeMillis()) return
         val a = sessionAlarm()
-        if (a != null && a.on) Alarms.remove(ctx, a.id) else setSessionAlarm(s.end)
-        updateCountdown()
+        if (a != null && a.on) {
+            Alarms.remove(ctx, a.id)
+            alarmNote = ""
+        } else {
+            setSessionAlarm(s.end)
+            alarmNote = alarmProblem()
+        }
+        render()
+    }
+
+    /** Pesan bila alarm tidak akan berbunyi; meminta izin notifikasi bila belum ada. */
+    private fun alarmProblem(): String {
+        val err = Alarms.lastError
+        if (err != null) return "⚠ Alarm GAGAL dijadwalkan ($err). Cek tab Jam → Alarm."
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            try {
+                ctx.startActivity(
+                    Intent(ctx, PermissionActivity::class.java)
+                        .putExtra(PermissionActivity.EXTRA_NOTIF, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (e: Exception) {
+            }
+            return "⚠ Izinkan notifikasi supaya alarm berbunyi."
+        }
+        return ""
     }
 
     /** Tombol hanya tampil selama sesi masih dihitung. Alarm ikut pindah bila akhir sesi berubah. */

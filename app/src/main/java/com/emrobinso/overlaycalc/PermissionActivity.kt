@@ -8,11 +8,19 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 
-/** Activity transparan: hanya meminta izin akses file lalu menutup diri. */
+/** Activity transparan: meminta izin akses file atau notifikasi lalu menutup diri. */
 class PermissionActivity : Activity() {
+
+    companion object {
+        const val EXTRA_NOTIF = "notif"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra(EXTRA_NOTIF, false) && Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 startActivity(

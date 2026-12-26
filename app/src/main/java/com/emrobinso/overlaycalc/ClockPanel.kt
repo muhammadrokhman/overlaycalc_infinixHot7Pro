@@ -319,7 +319,7 @@ class ClockPanel(
         alarmBox.addView(aText("Status izin:", 11f, p.displaySub))
         alarmBox.addView(aText(
             (if (notifOk()) "✔ Notifikasi: diizinkan" else "⚠ Notifikasi: BELUM diizinkan, alarm tidak akan terlihat/terdengar") +
-                "\n" + (if (Alarms.exactOk(ctx)) "✔ Alarm tepat: diizinkan" else "ℹ Alarm tepat: belum (disarankan Android 12+)") +
+                "\n" + (if (Alarms.exactOk(ctx)) "✔ Alarm tepat: diizinkan" else "⚠ Alarm tepat: BELUM diizinkan, alarm tidak bisa dijadwalkan") +
                 "\n" + (if (Alarms.batteryOk(ctx)) "✔ Baterai: tanpa batasan" else "⚠ Baterai: dibatasi, alarm bisa ditunda saat layar mati"),
             11f, p.display
         ))

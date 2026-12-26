@@ -18,7 +18,8 @@ import java.util.Calendar
 
 /**
  * Alarm: disimpan di SharedPreferences (JSON), dijadwalkan lewat AlarmManager.setAlarmClock
- * (tidak butuh izin alarm tepat; muncul ikon alarm di status bar seperti alarm sistem).
+ * (muncul ikon alarm di status bar). Android 12+ mewajibkan izin alarm tepat
+ * (SCHEDULE_EXACT_ALARM di 12, USE_EXACT_ALARM di 13+).
  */
 object Alarms {
     const val ACTION_RING = "com.emrobinso.overlaycalc.ALARM_RING"
@@ -87,7 +88,7 @@ object Alarms {
         }
     }
 
-    /** Status izin alarm tepat (Android 12+). setAlarmClock tidak memerlukannya, ini hanya informasi. */
+    /** Status izin alarm tepat (Android 12+). Wajib untuk setAlarmClock. */
     fun exactOk(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 31 || mgr(ctx).canScheduleExactAlarms()
 
