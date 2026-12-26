@@ -12,8 +12,8 @@ android {
         applicationId = "com.emrobinso.overlaycalc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "3.1"
+        versionCode = 25
+        versionName = "3.2"
     }
 
     // keystore debug tetap, supaya APK versi baru bisa menimpa versi lama tanpa uninstall

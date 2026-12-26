@@ -556,8 +556,8 @@ class OverlayService : Service() {
             title.gravity = Gravity.CENTER_VERTICAL
             bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         } else {
-            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator", "Mindmap")
-            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖", "🧠")
+            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator", "Mindmap", "Kanban", "AI")
+            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖", "🧠", "🗂", "✨")
             val n = names.size
             val seg = LinearLayout(this)
             seg.orientation = LinearLayout.HORIZONTAL
@@ -666,6 +666,15 @@ class OverlayService : Service() {
             mind.installOwners(col)
             panel = mind
             col.addView(mind.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 7 || modeNow == 8) {
+            val host: ComposePanel = if (modeNow == 7) {
+                KanbanPanel(this, p) { on -> setWindowFocusable(on) }
+            } else {
+                AiPanel(this, p) { on -> setWindowFocusable(on) }
+            }
+            host.installOwners(col)
+            panel = host
+            col.addView(host.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             DocsSeed.seedPrompt(this)
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
