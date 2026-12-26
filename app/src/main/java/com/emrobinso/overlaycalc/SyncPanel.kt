@@ -541,6 +541,7 @@ class SyncPanel(
                     selected.clear()
                     query = ""
                     browsing = true
+                    Chat.store(ctx).touchRoom(c.serverId, c.serverName, host, port)
                     setStatus("Tersambung ke ${c.serverName}. Ketuk file untuk memilih.")
                     render()
                 }

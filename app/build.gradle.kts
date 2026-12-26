@@ -12,7 +12,7 @@ android {
         applicationId = "com.emrobinso.overlaycalc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
+        versionCode = 23
         versionName = "3.0"
     }
 

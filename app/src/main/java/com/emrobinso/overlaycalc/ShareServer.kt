@@ -24,6 +24,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -339,9 +340,9 @@ object ShareServer {
         return false
     }
 
-    private fun authorize(ip: String): Boolean {
+    private fun authorize(ip: String, strict: Boolean): Boolean {
         if (ip in blocked) return false
-        if (!approveNew || ip == "127.0.0.1" || ip == "::1" || ip in approved || isLocalIp(ip)) return true
+        if ((!strict && !approveNew) || ip == "127.0.0.1" || ip == "::1" || ip in approved || isLocalIp(ip)) return true
         val d = denied[ip]
         if (d != null && System.currentTimeMillis() - d < 60_000L) return false
         var p: Pending? = null
@@ -429,13 +430,15 @@ object ShareServer {
             sendText(outs, 400, "Bad Request", "Permintaan tidak valid")
             return
         }
-        touch()
-        if (!authorize(ip)) {
+        // pengecekan pesan berkala tidak boleh membuat server hidup selamanya
+        val polling = req.path == "/chat/poll"
+        if (!polling) touch()
+        if (!authorize(ip, req.path == "/chat" || req.path.startsWith("/chat/"))) {
             addLog(ip, req.method, req.path, 0, "ditolak")
             sendText(outs, 403, "Forbidden", "Akses ditolak")
             return
         }
-        touch()
+        if (!polling) touch()
         val base = root
         if (base == null) {
             sendText(outs, 503, "Service Unavailable", "Folder belum dipilih")
@@ -443,6 +446,9 @@ object ShareServer {
         }
         try {
             when {
+                req.method == "GET" && req.path == "/chat" -> serveChat(outs, ip, req)
+                req.method == "GET" && req.path == "/chat/poll" -> chatPoll(outs, ip, req)
+                req.method == "POST" && req.path == "/chat/send" -> chatSend(ins, outs, ip, req)
                 req.method == "GET" && req.path == "/" -> serveList(outs, ip, base, req.query["p"] ?: "")
                 req.method == "GET" && req.path == "/f" -> serveFile(outs, ip, base, req)
                 req.method == "GET" && req.path == "/t" -> serveThumb(outs, ip, base, req)
@@ -452,8 +458,170 @@ object ShareServer {
         } catch (e: IOException) {
             addLog(ip, req.method, req.path, 0, "terputus")
         }
-        touch()
+        if (!polling) touch()
     }
+
+    // ---------- chat ----------
+
+    private val COOKIE = Regex("(?:^|;\\s*)chat=([0-9a-f]{32})(?:;|$)")
+
+    private fun chatId(req: Req): String? = COOKIE.find(req.headers["cookie"] ?: "")?.groupValues?.get(1)
+
+    private fun sendJson(outs: OutputStream, o: JSONObject) {
+        val b = o.toString().toByteArray(Charsets.UTF_8)
+        write(outs, 200, "OK", listOf("Content-Type" to "application/json; charset=utf-8", "Content-Length" to b.size.toString()), b)
+    }
+
+    /** Identitas browser yang boleh dilihat anggota lain; kuki aslinya tetap rahasia. */
+    private fun webAuthor(id: String): String = "web-" + SyncId.sha256Hex(id).take(16)
+
+    private fun serveChat(outs: OutputStream, ip: String, req: Req) {
+        val id = chatId(req) ?: UUID.randomUUID().toString().replace("-", "")
+        val b = CHAT_PAGE.toByteArray(Charsets.UTF_8)
+        write(
+            outs, 200, "OK",
+            listOf(
+                "Content-Type" to "text/html; charset=utf-8",
+                "Content-Length" to b.size.toString(),
+                "Set-Cookie" to "chat=$id; Path=/chat; Max-Age=31536000; HttpOnly; SameSite=Strict",
+                "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+            ), b
+        )
+        addLog(ip, "CHAT", "", 0, "200")
+    }
+
+    private fun chatPoll(outs: OutputStream, ip: String, req: Req) {
+        val ctx = appCtx ?: return
+        val id = chatId(req)
+        if (id == null) {
+            sendText(outs, 400, "Bad Request", "Buka /chat dulu")
+            return
+        }
+        val me = webAuthor(id)
+        Chat.sawMember(me, "Browser $ip")
+        val store = Chat.store(ctx)
+        val room = store.self
+        val sessions = JSONArray()
+        for (s in store.sessions().filter { it.room == room }) {
+            sessions.put(JSONObject().put("i", s.id).put("t", s.title))
+        }
+        val all = store.messages(room, req.query["s"] ?: "")
+        val byId = all.associateBy { it.id }
+        val arr = JSONArray()
+        for (m in all.takeLast(100)) {
+            val o = JSONObject().put("i", m.id).put("w", m.time).put("me", m.by == me).put("n", m.name)
+                .put("x", m.text).put("ed", m.editor).put("r", m.reply)
+            byId[m.reply]?.let { o.put("rq", it.name + ": " + it.text.take(120)) }
+            arr.put(o)
+        }
+        sendJson(outs, JSONObject().put("s", sessions).put("m", arr))
+    }
+
+    private fun chatSend(ins: InputStream, outs: OutputStream, ip: String, req: Req) {
+        val ctx = appCtx ?: return
+        val id = chatId(req)
+        val len = req.headers["content-length"]?.toIntOrNull() ?: -1
+        // header khusus: halaman situs lain tidak bisa mengirimnya tanpa izin CORS
+        if (id == null || req.headers["x-chat"] != "1" || len < 1 || len > 16 * 1024) {
+            sendText(outs, 400, "Bad Request", "Pesan tidak valid")
+            return
+        }
+        val buf = ByteArray(len)
+        var got = 0
+        while (got < len) {
+            val n = ins.read(buf, got, len - got)
+            if (n < 0) break
+            got += n
+        }
+        if (got != len) {
+            sendText(outs, 400, "Bad Request", "Tidak lengkap")
+            return
+        }
+        val op = try {
+            Chat.opFrom(JSONObject(String(buf, Charsets.UTF_8)))
+        } catch (e: org.json.JSONException) {
+            null
+        }
+        val store = Chat.store(ctx)
+        val ok = op != null && op.kind in listOf("s", "m", "e") &&
+            store.apply(store.self, op, webAuthor(id), "Browser $ip")
+        sendText(outs, if (ok) 200 else 400, if (ok) "OK" else "Bad Request", if (ok) "OK" else "Ditolak")
+    }
+
+    private val CHAT_PAGE = """<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>Chat</title><style>
+body{font:15px sans-serif;margin:0;background:#fafafa;color:#222;display:flex;flex-direction:column;height:100vh;height:100dvh}
+[hidden]{display:none!important}
+#top{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #ddd}#top a{color:#0b57d0;text-decoration:none}
+#ses{flex:1;min-width:0;padding:4px}#st,#mode{color:#777;font-size:12px}#st{padding:0 12px}
+#pin{padding:6px 12px;background:#fff3cd;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#list{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.b{flex-shrink:0;max-width:80%;padding:7px 10px;border-radius:10px;background:#e8e8e8;align-self:flex-start;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.b.me{align-self:flex-end;background:#0b57d0;color:#fff}.b small{display:block;opacity:.65;font-size:10px;margin-top:2px}
+.q{font-size:12px;opacity:.7;max-height:2.6em;line-height:1.3em;overflow:hidden;border-left:2px solid;padding-left:6px}
+.x{line-height:1.4em;max-height:7em;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+#mode{display:flex;gap:8px;padding:4px 12px}#mode span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+form{display:flex;gap:6px;padding:8px;border-top:1px solid #ddd}textarea{flex:1;font:15px sans-serif;padding:6px;resize:none}button{padding:0 16px;min-height:32px}
+.ov{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;color:#222;border-radius:12px;padding:12px;width:240px;display:flex;flex-direction:column;gap:6px}.card button{min-height:40px}
+</style></head><body>
+<div id=top><a href="/">&larr;</a><select id=ses></select><button id=new type=button>Sesi baru</button></div>
+<div id=st></div><div id=pin hidden></div>
+<div id=list></div>
+<div id=mode hidden><span></span><button type=button id=cancel>&#10005;</button></div>
+<form id=f><textarea id=t rows=2 maxlength=2000 placeholder="Tulis pesan…"></textarea><button>Kirim</button></form>
+<script>
+var cur='',last='',lastSes='',lastN=0,busy=false,asked=false,mode=null,msgs=[],sessions=[],pins={};
+try{pins=JSON.parse(localStorage.getItem('pins'))||{}}catch(e){}
+function g(i){return document.getElementById(i)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
+function post(o){return fetch('/chat/send',{method:'POST',headers:{'X-Chat':'1'},body:JSON.stringify(o)}).then(function(r){if(!r.ok)throw r.status;poll()}).catch(function(e){g('st').textContent='gagal dikirim';throw e})}
+function menu(title,items){var ov=el('div','ov'),c=el('div','card');c.appendChild(el('b',null,title));
+ items.forEach(function(it){var b=el('button',null,it[0]);b.type='button';b.onclick=function(){ov.remove();it[1]()};c.appendChild(b)});
+ ov.onclick=function(e){if(e.target==ov)ov.remove()};ov.appendChild(c);document.body.appendChild(ov)}
+function setMode(m){if(mode&&mode.k=='e')g('t').value='';mode=m;g('mode').hidden=!m;
+ if(m){g('mode').firstChild.textContent=m.k=='e'?'Mengedit pesan':'Balas '+m.m.n+': '+m.m.x;if(m.k=='e')g('t').value=m.m.x;g('t').focus()}}
+function copy(x){var a=el('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();g('st').textContent='disalin'}
+function hold(d,m){var timer=null,x=0,y=0;
+ function open(){clearTimeout(timer);if(document.querySelector('.ov'))return;menu(m.x.slice(0,60),[
+  ['Salin',function(){copy(m.x)}],
+  [pins[m.i]?'Lepas sematan':'Sematkan',function(){if(pins[m.i])delete pins[m.i];else pins[m.i]=1;try{localStorage.setItem('pins',JSON.stringify(pins))}catch(e){}last='';draw()}],
+  ['Balas',function(){setMode({k:'r',m:m})}],['Edit',function(){setMode({k:'e',m:m})}]])}
+ d.oncontextmenu=function(e){e.preventDefault();open()};
+ d.ontouchstart=function(e){x=e.touches[0].clientX;y=e.touches[0].clientY;clearTimeout(timer);timer=setTimeout(open,550)};
+ d.ontouchmove=function(e){if(Math.abs(e.touches[0].clientX-x)+Math.abs(e.touches[0].clientY-y)>10)clearTimeout(timer)};
+ d.ontouchend=d.ontouchcancel=function(){clearTimeout(timer)}}
+function draw(){
+ var s=cur+JSON.stringify(msgs);if(s==last)return;last=s;
+ var box=g('list'),top=box.scrollTop,grew=msgs.length!=lastN;lastN=msgs.length;box.innerHTML='';var nodes={},pinned=[];
+ msgs.forEach(function(m){var d=el('div',m.me?'b me':'b');if(!m.me)d.appendChild(el('small',null,m.n));
+  if(m.r){var q=el('div','q',m.rq||'pesan tidak ada');q.onclick=function(){if(nodes[m.r])nodes[m.r].scrollIntoView()};d.appendChild(q)}
+  d.appendChild(el('div','x',m.x));
+  d.appendChild(el('small',null,new Date(m.w).toLocaleString()+(m.ed?' · diedit '+m.ed:'')+(pins[m.i]?' · 📌':'')));
+  hold(d,m);nodes[m.i]=d;if(pins[m.i])pinned.push(m);box.appendChild(d)});
+ var p=g('pin');p.hidden=!pinned.length;if(pinned.length){var z=pinned[pinned.length-1];p.textContent='📌 '+z.x;p.onclick=function(){nodes[z.i].scrollIntoView()}}
+ box.scrollTop=grew?box.scrollHeight:top}
+function pick(id){cur=id;last='';lastN=0;msgs=[];setMode(null);g('ses').value=id;draw();poll()}
+function newSession(){var id=rid();post({k:'s',s:id,t:'Sesi '+new Date().toLocaleString()}).then(function(){busy=false;pick(id)},function(){})}
+function poll(){
+ if(busy)return;busy=true;var want=cur;
+ fetch('/chat/poll?s='+want).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){
+  if(want!=cur)return;sessions=j.s;var key=JSON.stringify(j.s);
+  if(key!=lastSes){lastSes=key;g('ses').innerHTML='';j.s.forEach(function(s){var o=el('option',null,s.t);o.value=s.i;g('ses').appendChild(o)});g('ses').value=cur}
+  g('st').textContent='';msgs=j.m;draw();
+  if(!asked){asked=true;var items=[];if(j.s.length)items.push(['Lanjutkan: '+j.s[0].t,function(){pick(j.s[0].i)}]);items.push(['Chat sesi baru',newSession]);menu('Tersambung',items)}})
+ .catch(function(){g('st').textContent='tidak tersambung'}).then(function(){busy=false;if(want!=cur)poll()})}
+g('ses').onchange=function(){pick(g('ses').value)};
+g('new').onclick=newSession;
+g('cancel').onclick=function(){setMode(null)};
+g('f').onsubmit=function(e){e.preventDefault();var v=g('t').value;if(!v.trim())return;
+ if(!cur){g('st').textContent='pilih atau buat sesi dulu';return}
+ var o=mode&&mode.k=='e'?{k:'e',s:cur,i:mode.m.i,x:v}:{k:'m',s:cur,i:rid(),x:v,r:mode?mode.m.i:''};
+ post(o).then(function(){setMode(null);g('t').value=''},function(){})};
+g('t').onkeydown=function(e){if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();g('f').requestSubmit()}};
+poll();setInterval(poll,3000);
+</script></body></html>"""
 
     private fun safe(base: File, rel: String): File? {
         if (rel.indexOf('\u0000') >= 0) return null
@@ -633,6 +801,7 @@ init();
         sb.append("#drop{border:2px dashed #999;border-radius:8px;padding:12px;margin:10px 0}")
         sb.append("</style></head><body>")
         sb.append("<h3>").append(esc(rootLabel)).append(" / ").append(esc(curRel)).append("</h3>")
+        sb.append("<p><a href=\"/chat\">&#128172; Chat dengan pemilik HP</a></p>")
         if (curRel.isNotEmpty()) {
             val up = relOf(base, dir.parentFile ?: dir)
             sb.append("<p><a href=\"/?p=").append(enc(up)).append("\">&larr; naik</a></p>")

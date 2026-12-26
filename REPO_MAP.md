@@ -134,6 +134,120 @@ Format: L<baris> deklarasi.
     - L70 fun postfix(): Double
     - L79 fun number(): Double
 
+## app/src/main/java/com/emrobinso/overlaycalc/ChatPanel.kt (744 baris)
+- L32 private class CappedScroll(ctx: Context, private val body: TextView, private val lines: Int) : ScrollView(ctx)
+  - L39 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int)
+  - L43 override fun dispatchTouchEvent(ev: MotionEvent): Boolean
+- L53 class ChatPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit )
+  - L64 private fun dp(v: Int): Int
+  - L67 private class Open(val room: String, val sid: String)
+  - L70 private sealed class Mode
+    - L71 object Write : Mode()
+    - L72 class Reply(val id: String) : Mode()
+    - L73 class Edit(val id: String) : Mode()
+    - L74 class Rename(val room: String, val sid: String) : Mode()
+  - L127 fun onShow()
+  - L135 fun onHide()
+  - L142 fun endInput()
+  - L154 private fun beginInput()
+  - L167 fun handleBack(): Boolean
+  - L187 fun dispose()
+  - L198 private fun startDiscovery()
+  - L205 private fun stopDiscovery()
+  - L214 private fun learnAddresses()
+  - L223 private fun sync()
+  - L246 private fun connected(room: String): Boolean
+  - L250 private fun roomName(room: String): String
+  - L258 private fun myRooms(): List<String>
+  - L261 private fun announce()
+  - L275 private fun askJoin(room: String)
+  - L284 private fun newSession(room: String)
+  - L293 private fun chooseRoomForNew()
+  - L304 private fun showMenu(header: String, items: List<Pair<String, () -> Unit>>)
+  - L335 private fun closeMenu()
+  - L340 private fun sessionMenu(s: ChatStore.Session)
+  - L359 private fun messageMenu(o: Open, m: ChatStore.Msg)
+  - L388 private fun round(color: Int, radius: Float): GradientDrawable
+  - L395 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L404 private fun oneLine(tv: TextView): TextView
+  - L410 private fun chip(label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L420 private fun chipLp(): LinearLayout.LayoutParams
+  - L426 private fun rowLp(): LinearLayout.LayoutParams
+  - L432 private fun openSession(o: Open?)
+  - L443 private fun setMode(m: Mode)
+  - L450 private fun renderCompose()
+  - L465 private fun changed()
+  - L477 private fun renderInfo()
+  - L500 private fun render()
+  - L505 private fun renderList()
+  - L555 private fun renderSession()
+  - L565 private fun jump(id: String)
+  - L570 private fun showPin(pins: List<ChatStore.Msg>)
+  - L585 private fun drawMessages(o: Open)
+  - L647 private fun submit()
+  - L670 private fun build(): View
+
+## app/src/main/java/com/emrobinso/overlaycalc/ChatStore.kt (479 baris)
+- L18 class ChatStore( private val dir: File, val self: String, private val clock: () -> Long = System::currentTimeMillis )
+  - L23 class Room(val id: String, val name: String, val host: String, val port: Int, val seq: Long)
+  - L25 data class Session( val room: String, val id: String, val title: String, val created: Long, val seq: Long, val pinned: Boolean = false, val unread: In…
+  - L30 data class Msg( val id: String, val sid: String, val by: String, val name: String, val time: Long, val seq: Long, val editor: String, val reply: Strin…
+  - L37 data class Op( val kind: String, val sid: String, val id: String = "", val title: String = "", val text: String = "", val reply: String = "", val oid:…
+  - L43 class Change(val seq: Long, val session: Session, val msg: Msg?)
+  - L45 private class Data( val sessions: LinkedHashMap<String, Session> = LinkedHashMap(), val msgs: LinkedHashMap<String, Msg> = LinkedHashMap(), val ops: A…
+  - L58 private fun roomsFile()
+  - L61 fun rooms(): List<Room>
+  - L71 fun room(id: String): Room?
+  - L73 private fun putRoom(r: Room)
+  - L84 fun touchRoom(id: String, name: String, host: String = "", port: Int = 0)
+  - L99 private fun seqOf(room: String)
+  - L101 private fun setSeq(room: String, seq: Long)
+  - L106 private fun nextSeq(room: String): Long
+  - L114 private fun fileOf(room: String): File
+  - L119 private fun write(f: File, s: String)
+  - L129 private fun data(room: String): Data
+  - L151 private fun save(room: String)
+  - L169 fun messages(room: String, sid: String): List<Msg>
+  - L173 fun message(room: String, id: String): Msg?
+  - L176 fun session(room: String, sid: String): Session?
+  - L180 fun lastTime(s: Session): Long
+  - L185 fun sessions(): List<Session>
+  - L205 fun unreadTotal(): Int
+  - L208 fun pendingOps(room: String, max: Int): List<Op>
+  - L211 fun cursor(room: String): Long
+  - L215 private fun updateSession(room: String, sid: String, f: (Session) -> Session)
+  - L226 fun pinSession(room: String, sid: String, on: Boolean)
+  - L229 fun markRead(room: String, sid: String)
+  - L232 fun pinMessage(room: String, id: String, on: Boolean)
+  - L242 fun deleteSession(room: String, sid: String)
+  - L258 fun act(room: String, op: Op, myName: String): Boolean
+  - L293 fun apply(room: String, op: Op, by: String, name: String): Boolean
+  - L337 private fun trim(d: Data, sid: String)
+  - L344 fun changes(room: String, since: Long, max: Int): List<Change>
+  - L358 fun merge(room: String, done: Collection<String>, changes: List<Change>, cursor: Long)
+  - L402 fun importOld()
+  - L429 companion object
+    - L439 fun newId(): String
+    - L441 fun clean(s: String): String
+    - L447 fun title(s: String): String
+    - L449 private fun escape(s: String)
+    - L452 private fun unescape(s: String): String
+    - L472 fun proof(tokenHash: String, role: String, binding: String): String
+
+## app/src/main/java/com/emrobinso/overlaycalc/ChatSync.kt (155 baris)
+- L14 object Chat
+  - L21 fun store(ctx: Context): ChatStore
+  - L31 fun sawMember(id: String, name: String)
+  - L36 fun members(): List<String>
+  - L41 private fun same(a: String, b: String)
+  - L44 private fun strings(a: JSONArray?): List<String>
+  - L47 fun opFrom(o: JSONObject)
+  - L52 private fun opJson(o: ChatStore.Op)
+  - L55 private fun changeJson(c: ChatStore.Change): JSONObject
+  - L63 private fun changeFrom(room: String, o: JSONObject): ChatStore.Change
+  - L78 fun serve( ctx: Context, ch: SecureChannel, cid: String, cname: String, tokenHash: String?, proof: String, onActivity: () -> Unit )
+  - L118 fun exchange(ctx: Context, sid: String, host: String, port: Int)
+
 ## app/src/main/java/com/emrobinso/overlaycalc/ChipBar.kt (204 baris)
 - L17 class ChipBar(ctx: Context, private val maxRows: Int = 2, private val exact: Boolean = false) : HorizontalScrollView(ctx)
   - L29 override fun addView(child: View)
@@ -681,18 +795,18 @@ Format: L<baris> deklarasi.
   - L106 fun bkView(c: Context): Int
   - L112 fun setBkView(c: Context, v: Int)
 
-## app/src/main/java/com/emrobinso/overlaycalc/SecretHost.kt (209 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SecretHost.kt (218 baris)
 - L18 class SecretHost( private val ctx: Context, private val p: Palette, setWindowFocusable: (Boolean) -> Unit, requestPermission: () -> Unit ) : Panel
   - L24 private class Tab(val icon: String, val label: String, val content: View)
   - L27 private fun dp(v: Int): Int
-  - L71 override fun handleBack(): Boolean
-  - L88 override fun endInput()
-  - L96 override fun dispose()
-  - L107 private fun select(i: Int)
-  - L114 private fun switchTo(i: Int)
-  - L131 private fun round(color: Int, radius: Float): GradientDrawable
-  - L138 private fun renderBar()
-  - L188 private fun build(): View
+  - L74 override fun handleBack(): Boolean
+  - L92 override fun endInput()
+  - L101 override fun dispose()
+  - L113 private fun select(i: Int)
+  - L120 private fun switchTo(i: Int)
+  - L139 private fun round(color: Int, radius: Float): GradientDrawable
+  - L146 private fun renderBar()
+  - L197 private fun build(): View
 
 ## app/src/main/java/com/emrobinso/overlaycalc/SharePanel.kt (326 baris)
 - L26 class SharePanel( private val ctx: Context, private val p: Palette ) : ShareServer.Listener
@@ -725,51 +839,57 @@ Format: L<baris> deklarasi.
 - L212 object Attr2
   - L213 fun addTag(a: VaultMeta.Attr, tag: String): VaultMeta.Attr
 
-## app/src/main/java/com/emrobinso/overlaycalc/ShareServer.kt (889 baris)
-- L41 object ShareServer
-  - L49 class LogEntry(val time: Long, val ip: String, val action: String, val path: String, val bytes: Long, val result: String)
-  - L51 class Pending(val ip: String)
-    - L57 fun resolve(ok: Boolean)
-    - L62 fun await(ms: Long): Boolean
-  - L71 interface Listener
-    - L72 fun onChanged()
-    - L73 fun onPending()
-  - L121 fun approvedList(): List<String>
-  - L123 private fun changed()
-  - L127 private fun touch()
-  - L132 fun addresses(): List<String>
-  - L155 fun start(ctx: Context): Boolean
-  - L191 fun stop()
-  - L214 private fun watchdog()
-  - L229 private fun acceptLoop(ss: ServerSocket)
-  - L277 private fun logFile(): File?
-  - L279 private fun trimLogFile()
-  - L287 fun addLog(ip: String, action: String, path: String, bytes: Long, result: String)
-  - L302 fun clearLog()
-  - L313 fun resolvePending(p: Pending, ok: Boolean)
-  - L321 fun block(ip: String)
-  - L328 private fun isLocalIp(ip: String): Boolean
-  - L342 private fun authorize(ip: String): Boolean
-  - L373 private class Req(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>)
-  - L375 private fun readLine(ins: InputStream, limit: Int): String?
-  - L387 private fun readRequest(ins: InputStream): Req?
-  - L422 private fun handle(s: Socket)
-  - L458 private fun safe(base: File, rel: String): File?
-  - L469 private fun relOf(base: File, f: File): String
-  - L478 private fun enc(s: String): String
-  - L480 private fun esc(s: String): String
-  - L483 private fun write(outs: OutputStream, status: Int, reason: String, headers: List<Pair<String, String>>, body: ByteArray?)
-  - L496 private fun sendText(outs: OutputStream, status: Int, reason: String, text: String)
-  - L507 private fun typeCode(f: File): Int
-  - L601 private fun serveList(outs: OutputStream, ip: String, base: File, rel: String)
-  - L667 private fun serveThumb(outs: OutputStream, ip: String, base: File, req: Req)
-  - L726 private fun mimeOf(name: String): String
-  - L731 private fun inlineOk(mime: String): Boolean
-  - L735 private fun asciiName(n: String): String
-  - L741 private fun serveFile(outs: OutputStream, ip: String, base: File, req: Req)
-  - L815 private fun receive(ins: InputStream, outs: OutputStream, ip: String, base: File, req: Req)
+## app/src/main/java/com/emrobinso/overlaycalc/ShareServer.kt (1058 baris)
+- L42 object ShareServer
+  - L50 class LogEntry(val time: Long, val ip: String, val action: String, val path: String, val bytes: Long, val result: String)
+  - L52 class Pending(val ip: String)
+    - L58 fun resolve(ok: Boolean)
+    - L63 fun await(ms: Long): Boolean
+  - L72 interface Listener
+    - L73 fun onChanged()
+    - L74 fun onPending()
+  - L122 fun approvedList(): List<String>
+  - L124 private fun changed()
+  - L128 private fun touch()
+  - L133 fun addresses(): List<String>
+  - L156 fun start(ctx: Context): Boolean
+  - L192 fun stop()
+  - L215 private fun watchdog()
+  - L230 private fun acceptLoop(ss: ServerSocket)
+  - L278 private fun logFile(): File?
+  - L280 private fun trimLogFile()
+  - L288 fun addLog(ip: String, action: String, path: String, bytes: Long, result: String)
+  - L303 fun clearLog()
+  - L314 fun resolvePending(p: Pending, ok: Boolean)
+  - L322 fun block(ip: String)
+  - L329 private fun isLocalIp(ip: String): Boolean
+  - L343 private fun authorize(ip: String, strict: Boolean): Boolean
+  - L374 private class Req(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>)
+  - L376 private fun readLine(ins: InputStream, limit: Int): String?
+  - L388 private fun readRequest(ins: InputStream): Req?
+  - L423 private fun handle(s: Socket)
+  - L468 private fun chatId(req: Req): String?
+  - L470 private fun sendJson(outs: OutputStream, o: JSONObject)
+  - L476 private fun webAuthor(id: String): String
+  - L478 private fun serveChat(outs: OutputStream, ip: String, req: Req)
+  - L493 private fun chatPoll(outs: OutputStream, ip: String, req: Req)
+  - L520 private fun chatSend(ins: InputStream, outs: OutputStream, ip: String, req: Req)
+  - L626 private fun safe(base: File, rel: String): File?
+  - L637 private fun relOf(base: File, f: File): String
+  - L646 private fun enc(s: String): String
+  - L648 private fun esc(s: String): String
+  - L651 private fun write(outs: OutputStream, status: Int, reason: String, headers: List<Pair<String, String>>, body: ByteArray?)
+  - L664 private fun sendText(outs: OutputStream, status: Int, reason: String, text: String)
+  - L675 private fun typeCode(f: File): Int
+  - L769 private fun serveList(outs: OutputStream, ip: String, base: File, rel: String)
+  - L836 private fun serveThumb(outs: OutputStream, ip: String, base: File, req: Req)
+  - L895 private fun mimeOf(name: String): String
+  - L900 private fun inlineOk(mime: String): Boolean
+  - L904 private fun asciiName(n: String): String
+  - L910 private fun serveFile(outs: OutputStream, ip: String, base: File, req: Req)
+  - L984 private fun receive(ins: InputStream, outs: OutputStream, ip: String, base: File, req: Req)
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (291 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncClient.kt (294 baris)
 - L15 class SyncClient(private val ctx: Context, val host: String, val port: Int)
   - L16 class Item( val rel: String, val name: String, val size: Long, val mtime: Long, val src: String, val tags: List<String>, val coll: String, val fav: Bo…
   - L39 fun connect(onCode: (String) -> Unit)
@@ -781,20 +901,21 @@ Format: L<baris> deklarasi.
     - L144 private fun serversFile(ctx: Context)
     - L145 private fun doneFile(ctx: Context)
     - L148 private fun readServers(ctx: Context): MutableList<Array<String>>
-    - L163 fun tokenFor(ctx: Context, sid: String): String?
-    - L167 fun knows(ctx: Context, sid8: String): Boolean
-    - L171 fun saveToken(ctx: Context, sid: String, name: String, token: String)
-    - L183 fun loadDone(ctx: Context): MutableSet<String>
-    - L196 fun markDone(ctx: Context, key: String)
-- L206 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
-  - L207 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
-  - L217 fun snapshot(): List<Found>
-  - L219 fun start()
-  - L248 fun stop()
-  - L258 private fun next()
-  - L287 private fun done()
+    - L163 fun peers(ctx: Context): List<Pair<String, String>>
+    - L166 fun tokenFor(ctx: Context, sid: String): String?
+    - L170 fun knows(ctx: Context, sid8: String): Boolean
+    - L174 fun saveToken(ctx: Context, sid: String, name: String, token: String)
+    - L186 fun loadDone(ctx: Context): MutableSet<String>
+    - L199 fun markDone(ctx: Context, key: String)
+- L209 class SyncDiscovery(ctx: Context, private val onChange: () -> Unit)
+  - L210 class Found(val key: String, val label: String, val sid8: String, val host: String, val port: Int)
+  - L220 fun snapshot(): List<Found>
+  - L222 fun start()
+  - L251 fun stop()
+  - L261 private fun next()
+  - L290 private fun done()
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncCore.kt (164 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncCore.kt (168 baris)
 - L26 class SyncError(msg: String) : Exception(msg)
 - L29 object SyncId
   - L30 fun id(ctx: Context): String
@@ -803,15 +924,15 @@ Format: L<baris> deklarasi.
   - L46 fun clean(s: String, max: Int): String
   - L52 fun sha256Hex(s: String): String
 - L66 class SecureChannel private constructor( private val din: DataInputStream, private val dout: DataOutputStream, private val key: SecretKeySpec, private…
-  - L81 private fun nonce(dir: Int, ctr: Long): ByteArray
-  - L88 fun sendBytes(buf: ByteArray, len: Int = buf.size)
-  - L96 fun recvBytes(): ByteArray
-  - L109 fun sendJson(o: JSONObject)
-  - L113 fun recvJson(): JSONObject
-  - L121 companion object
-    - L124 fun open(socket: Socket, isServer: Boolean): SecureChannel
+  - L83 private fun nonce(dir: Int, ctr: Long): ByteArray
+  - L90 fun sendBytes(buf: ByteArray, len: Int = buf.size)
+  - L98 fun recvBytes(): ByteArray
+  - L111 fun sendJson(o: JSONObject)
+  - L115 fun recvJson(): JSONObject
+  - L123 companion object
+    - L126 fun open(socket: Socket, isServer: Boolean): SecureChannel
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (801 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncPanel.kt (802 baris)
 - L36 class SyncPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : SyncServer.Listener
   - L46 private fun dp(v: Int): Int
   - L97 override fun onChanged()
@@ -841,25 +962,25 @@ Format: L<baris> deklarasi.
   - L484 private fun toggleDiscovery()
   - L495 private fun askIp()
   - L506 private fun connectTo(host: String, port: Int)
-  - L551 private fun disconnect()
-  - L561 private fun reloadList()
-  - L590 private fun keyOf(it: SyncClient.Item): String
-  - L593 private fun isDone(it: SyncClient.Item): Boolean
-  - L595 private fun refilter()
-  - L618 private fun selectAll()
-  - L624 private fun showSearch()
-  - L631 private fun uniqueFile(dir: File, name: String): File
-  - L645 private fun copyItems(list: List<SyncClient.Item>)
-  - L707 private fun makeRow(): View
-  - L724 private fun bindRow(v: View, e: SyncClient.Item)
-  - L741 private inner class RowAdapter : BaseAdapter()
-    - L742 override fun getCount(): Int
-    - L743 override fun getItem(position: Int): Any
-    - L744 override fun getItemId(position: Int): Long
-    - L745 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
-  - L752 private fun build(): View
+  - L552 private fun disconnect()
+  - L562 private fun reloadList()
+  - L591 private fun keyOf(it: SyncClient.Item): String
+  - L594 private fun isDone(it: SyncClient.Item): Boolean
+  - L596 private fun refilter()
+  - L619 private fun selectAll()
+  - L625 private fun showSearch()
+  - L632 private fun uniqueFile(dir: File, name: String): File
+  - L646 private fun copyItems(list: List<SyncClient.Item>)
+  - L708 private fun makeRow(): View
+  - L725 private fun bindRow(v: View, e: SyncClient.Item)
+  - L742 private inner class RowAdapter : BaseAdapter()
+    - L743 override fun getCount(): Int
+    - L744 override fun getItem(position: Int): Any
+    - L745 override fun getItemId(position: Int): Long
+    - L746 override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View
+  - L753 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (425 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/SyncServer.kt (438 baris)
 - L29 object SyncServer
   - L35 class Pending(val id: String, val name: String, val code: String)
     - L41 fun resolve(ok: Boolean)
@@ -875,21 +996,22 @@ Format: L<baris> deklarasi.
   - L140 fun stop()
   - L155 private fun watchdog()
   - L169 private fun acceptLoop(ss: ServerSocket)
-  - L205 private fun registerNsd()
-  - L226 private fun unregisterNsd()
-  - L237 fun addresses(): List<String>
-  - L263 fun trusted(ctx: Context): List<Trusted>
-  - L278 private fun writeTrust(ctx: Context, list: List<Trusted>)
-  - L288 fun revoke(ctx: Context, id: String)
-  - L294 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
-  - L300 private fun verify(ctx: Context, id: String, token: String): Boolean
-  - L309 private fun newToken(): String
-  - L319 private fun okJson(): JSONObject
-  - L320 private fun errJson(m: String): JSONObject
-  - L322 private fun serve(s: Socket)
-  - L375 private fun sendList(ctx: Context, ch: SecureChannel)
-  - L394 private fun resolve(ctx: Context, rel: String): File?
-  - L404 private fun sendFile(ctx: Context, ch: SecureChannel, rel: String)
+  - L202 private fun registerNsd()
+  - L223 private fun unregisterNsd()
+  - L234 fun addresses(): List<String>
+  - L260 fun trusted(ctx: Context): List<Trusted>
+  - L275 private fun writeTrust(ctx: Context, list: List<Trusted>)
+  - L285 fun revoke(ctx: Context, id: String)
+  - L291 private fun addTrust(ctx: Context, id: String, name: String, hash: String)
+  - L297 private fun verify(ctx: Context, id: String, token: String): Boolean
+  - L306 private fun newToken(): String
+  - L316 private fun okJson(): JSONObject
+  - L317 private fun errJson(m: String): JSONObject
+  - L319 private fun serve(s: Socket)
+  - L348 private fun serveVault(ctx: Context, s: Socket, ch: SecureChannel, cid: String, cname: String, auth: JSONObject)
+  - L388 private fun sendList(ctx: Context, ch: SecureChannel)
+  - L407 private fun resolve(ctx: Context, rel: String): File?
+  - L417 private fun sendFile(ctx: Context, ch: SecureChannel, rel: String)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Themes.kt (177 baris)
 - L5 class Palette( val bg: Int, val display: Int, val displaySub: Int, val digitBg: Int, val digitFg: Int, val funcBg: Int, val funcFg: Int, val opBg: Int…
@@ -1001,6 +1123,19 @@ Format: L<baris> deklarasi.
   - L142 private fun lp(): LinearLayout.LayoutParams
   - L148 private fun renderStreams()
   - L160 private fun build(): View
+
+## app/src/test/java/com/emrobinso/overlaycalc/ChatStoreTest.kt (134 baris)
+- L13 class ChatStoreTest
+  - L18 private fun store(self: String)
+  - L20 private fun sync(host: ChatStore, member: ChatStore, name: String)
+  - L29 private fun newSession(s: ChatStore, title: String): String
+  - L35 private fun send(s: ChatStore, sid: String, text: String, reply: String = ""): String
+  - L42 fun grupTigaPerangkatDanEditSaling()
+  - L67 fun sesiLamaTetapAdaDanPinTidakIkutTersinkron()
+  - L84 fun banyakPesanDibagiHalamanDanTersimpan()
+  - L97 fun hapusHanyaLokalDanPesanBaruMembuatSesiLagi()
+  - L112 fun riwayatVersiLamaMasukArsip()
+  - L129 fun buktiTerikatArahDanSesi()
 
 ## app/src/test/java/com/emrobinso/overlaycalc/ClaudeDataTest.kt (89 baris)
 - L11 class ClaudeDataTest
