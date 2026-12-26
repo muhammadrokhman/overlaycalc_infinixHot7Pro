@@ -556,8 +556,8 @@ class OverlayService : Service() {
             title.gravity = Gravity.CENTER_VERTICAL
             bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         } else {
-            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator")
-            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖")
+            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator", "Mindmap")
+            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖", "🧠")
             val n = names.size
             val seg = LinearLayout(this)
             seg.orientation = LinearLayout.HORIZONTAL
@@ -661,6 +661,11 @@ class OverlayService : Service() {
             val claude = ClaudePanel(this, p, { on -> setWindowFocusable(on) })
             panel = claude
             col.addView(claude.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 6) {
+            val mind = MindmapPanel(this, p, { on -> setWindowFocusable(on) }, { minimizeToBubble() })
+            mind.installOwners(col)
+            panel = mind
+            col.addView(mind.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             DocsSeed.seedPrompt(this)
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })

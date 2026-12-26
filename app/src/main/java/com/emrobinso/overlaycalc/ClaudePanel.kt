@@ -44,6 +44,7 @@ class ClaudePanel(
     private val barRest = View(ctx)
     private val barText = TextView(ctx)
     private val countdown = TextView(ctx)
+    private val alarmBtn = TextView(ctx)
     private val pasteBtn = TextView(ctx)
     private val pasteNote = TextView(ctx)
 
@@ -246,7 +247,14 @@ class ClaudePanel(
         add(barText)
 
         style(countdown, 13f, p.display, true)
-        add(countdown)
+        chip(alarmBtn, "⏰", false) { toggleAlarm() }
+        val sessionRow = LinearLayout(ctx)
+        sessionRow.gravity = Gravity.CENTER_VERTICAL
+        (countdown.parent as? ViewGroup)?.removeView(countdown)
+        (alarmBtn.parent as? ViewGroup)?.removeView(alarmBtn)
+        sessionRow.addView(countdown, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sessionRow.addView(alarmBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)))
+        add(sessionRow)
         updateCountdown()
 
         add(chip(pasteBtn, "Paste", true) { scan() }, dp(34))
@@ -276,6 +284,52 @@ class ClaudePanel(
                 )
             }
         }
+        updateAlarm(s, left)
+    }
+
+    // ---------- alarm akhir sesi ----------
+
+    private fun sessionAlarm(): Alarms.Alarm? {
+        val id = Prefs.sp(ctx).getInt(K_ALARM, -1)
+        return Alarms.list(ctx).firstOrNull { it.id == id && it.label == ALARM_LABEL }
+    }
+
+    private fun setSessionAlarm(at: Long): Alarms.Alarm {
+        sessionAlarm()?.let { Alarms.remove(ctx, it.id) }
+        val a = Alarms.add(ctx, at, ALARM_LABEL, false)
+        Prefs.sp(ctx).edit().putInt(K_ALARM, a.id).apply()
+        return a
+    }
+
+    private fun toggleAlarm() {
+        val s = ClaudeData.sessions(records).lastOrNull() ?: return
+        if (s.end <= System.currentTimeMillis()) return
+        val a = sessionAlarm()
+        if (a != null && a.on) Alarms.remove(ctx, a.id) else setSessionAlarm(s.end)
+        updateCountdown()
+    }
+
+    /** Tombol hanya tampil selama sesi masih dihitung. Alarm ikut pindah bila akhir sesi berubah. */
+    private fun updateAlarm(s: ClaudeSession?, left: Long) {
+        var a = sessionAlarm()?.takeIf { it.on }
+        if (s == null || left <= 0) {
+            alarmBtn.visibility = View.GONE
+            // sisa alarm yang tidak lagi cocok dengan sesi mana pun
+            if (a != null && a.at > System.currentTimeMillis() + 60_000L) Alarms.remove(ctx, a.id)
+            return
+        }
+        if (a != null && a.at != s.end) a = setSessionAlarm(s.end)
+        val on = a != null
+        alarmBtn.visibility = View.VISIBLE
+        alarmBtn.text = if (on) "⏰ " + SimpleDateFormat("HH:mm", Locale.US).format(Date(s.end)) else "⏰"
+        alarmBtn.alpha = if (on) 1f else 0.5f
+        alarmBtn.setTextColor(if (on) p.opFg else p.funcFg)
+        alarmBtn.background = round(if (on) p.opBg else p.funcBg, dp(10).toFloat())
+    }
+
+    private companion object {
+        const val K_ALARM = "claude_alarm_id"
+        const val ALARM_LABEL = "Sesi Claude berakhir"
     }
 
     private fun renderHistory() {
