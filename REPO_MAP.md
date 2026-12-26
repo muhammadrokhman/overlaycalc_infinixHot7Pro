@@ -1,32 +1,72 @@
 # Peta repo (otomatis, jangan diedit)
 Format: L<baris> deklarasi.
 
-## app/src/main/java/com/emrobinso/overlaycalc/Alarms.kt (275 baris)
-- L23 object Alarms
-  - L32 class Alarm(val id: Int, var at: Long, val label: String, val daily: Boolean, var on: Boolean)
-  - L35 fun list(ctx: Context): MutableList<Alarm>
-  - L52 private fun save(ctx: Context, l: List<Alarm>)
-  - L60 private fun mgr(ctx: Context)
-  - L62 private fun ringIntent(ctx: Context, id: Int): PendingIntent
-  - L69 private fun openIntent(ctx: Context): PendingIntent
-  - L79 private fun schedule(ctx: Context, a: Alarm): Boolean
-  - L91 fun exactOk(ctx: Context): Boolean
-  - L95 fun batteryOk(ctx: Context): Boolean
-  - L103 fun testRing(ctx: Context): String?
-  - L113 private fun cancelSchedule(ctx: Context, id: Int)
-  - L121 fun nextTimeOfDay(hour: Int, minute: Int): Long
-  - L132 fun add(ctx: Context, at: Long, label: String, daily: Boolean): Alarm
-  - L144 fun setOn(ctx: Context, id: Int, on: Boolean)
-  - L160 fun remove(ctx: Context, id: Int)
-  - L167 private fun advance(at: Long): Long
-  - L177 fun rescheduleAll(ctx: Context)
-  - L198 private fun ensureChannel(ctx: Context)
-  - L216 fun ring(ctx: Context, id: Int)
-  - L252 fun stop(ctx: Context, id: Int)
-- L261 class AlarmReceiver : BroadcastReceiver()
-  - L262 override fun onReceive(context: Context, intent: Intent)
-- L271 class BootReceiver : BroadcastReceiver()
-  - L272 override fun onReceive(context: Context, intent: Intent)
+## app/src/main/java/com/emrobinso/overlaycalc/AiCore.kt (120 baris)
+- L5 data class Provider( val name: String, val baseUrl: String = "", val builtIn: Boolean = false, val model: String = "", val apiKey: String = "", val co…
+- L16 data class ChatMessage(val fromUser: Boolean, val text: String)
+- L18 data class Roleplay( val name: String, val role: String = "", val system: String = "", val docs: String = "", val memory: String = "", val ragOn: Bool…
+- L28 class AiContext( val system: String, val memory: String, val rag: List<String>, val messages: List<ChatMessage>, val tokens: Int, val budget: Int, val…
+- L38 object AiCore
+  - L39 fun defaultProviders(): List<Provider>
+  - L47 fun nameTaken(names: List<String>, name: String): Boolean
+  - L50 fun tokens(text: String): Int
+  - L56 fun remember(memory: String, message: String): String
+  - L70 private fun words(s: String): Set<String>
+  - L74 fun search(docs: String, query: String): List<String>
+  - L87 fun build(r: Roleplay, p: Provider, draft: String = ""): AiContext
+  - L106 fun simulate(r: Roleplay, p: Provider): String
+  - L114 fun send(r: Roleplay, p: Provider, text: String): Roleplay
+
+## app/src/main/java/com/emrobinso/overlaycalc/AiPanel.kt (287 baris)
+- L21 class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable)
+  - L38 override fun handleBack(): Boolean
+  - L44 private fun select(i: Int)
+  - L51 private fun commit( providers: List<Provider> = data.providers, pv: String = data.provider, roleplays: List<Roleplay> = data.roleplays, rp: String = d…
+  - L59 private fun edit(p: Provider)
+  - L60 private fun edit(r: Roleplay)
+  - L62 private fun setDraft(v: String)
+  - L68 @Composable override fun Content()
+  - L97 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
+  - L106 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
+  - L115 @Composable private fun Number(title: String, value: Int, onChange: (Int) -> Unit)
+  - L125 @Composable private fun Model()
+  - L181 @Composable private fun Roleplays()
+  - L224 @Composable private fun Bubble(m: ChatMessage)
+  - L236 @Composable private fun Chat()
+  - L268 @Composable private fun ContextView()
+
+## app/src/main/java/com/emrobinso/overlaycalc/AiStore.kt (74 baris)
+- L7 class AiData( val providers: List<Provider>, val provider: String, val roleplays: List<Roleplay>, val roleplay: String )
+- L15 class AiStore(ctx: Context)
+  - L18 fun load(): AiData
+  - L55 fun save(d: AiData)
+
+## app/src/main/java/com/emrobinso/overlaycalc/Alarms.kt (276 baris)
+- L24 object Alarms
+  - L33 class Alarm(val id: Int, var at: Long, val label: String, val daily: Boolean, var on: Boolean)
+  - L36 fun list(ctx: Context): MutableList<Alarm>
+  - L53 private fun save(ctx: Context, l: List<Alarm>)
+  - L61 private fun mgr(ctx: Context)
+  - L63 private fun ringIntent(ctx: Context, id: Int): PendingIntent
+  - L70 private fun openIntent(ctx: Context): PendingIntent
+  - L80 private fun schedule(ctx: Context, a: Alarm): Boolean
+  - L92 fun exactOk(ctx: Context): Boolean
+  - L96 fun batteryOk(ctx: Context): Boolean
+  - L104 fun testRing(ctx: Context): String?
+  - L114 private fun cancelSchedule(ctx: Context, id: Int)
+  - L122 fun nextTimeOfDay(hour: Int, minute: Int): Long
+  - L133 fun add(ctx: Context, at: Long, label: String, daily: Boolean): Alarm
+  - L145 fun setOn(ctx: Context, id: Int, on: Boolean)
+  - L161 fun remove(ctx: Context, id: Int)
+  - L168 private fun advance(at: Long): Long
+  - L178 fun rescheduleAll(ctx: Context)
+  - L199 private fun ensureChannel(ctx: Context)
+  - L217 fun ring(ctx: Context, id: Int)
+  - L253 fun stop(ctx: Context, id: Int)
+- L262 class AlarmReceiver : BroadcastReceiver()
+  - L263 override fun onReceive(context: Context, intent: Intent)
+- L272 class BootReceiver : BroadcastReceiver()
+  - L273 override fun onReceive(context: Context, intent: Intent)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/BatteryPanel.kt (173 baris)
 - L19 class BatteryPanel( private val ctx: Context, private val p: Palette ) : Panel
@@ -301,32 +341,33 @@ Format: L<baris> deklarasi.
   - L229 fun load(): List<ClaudeRecord>
   - L233 fun add(r: ClaudeRecord): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (389 baris)
-- L24 class ClaudePanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
-  - L95 private fun dp(v: Int): Int
-  - L97 private fun clipboard(): ClipboardManager
-  - L102 override fun handleBack(): Boolean
-  - L109 override fun endInput()
-  - L116 override fun dispose()
-  - L120 private fun stop()
-  - L125 private fun focus()
-  - L136 private fun scan()
-  - L148 private fun save(): Boolean
-  - L162 private fun updatePaste()
-  - L177 private fun round(color: Int, radius: Float): GradientDrawable
-  - L184 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L191 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
-  - L198 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L207 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
-  - L214 private fun render()
-  - L220 private fun renderMain()
-  - L272 private fun updateCountdown()
-  - L292 private fun sessionAlarm(): Alarms.Alarm?
-  - L297 private fun setSessionAlarm(at: Long): Alarms.Alarm
-  - L304 private fun toggleAlarm()
-  - L313 private fun updateAlarm(s: ClaudeSession?, left: Long)
-  - L330 private companion object
-  - L335 private fun renderHistory()
+## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (421 baris)
+- L28 class ClaudePanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
+  - L100 private fun dp(v: Int): Int
+  - L102 private fun clipboard(): ClipboardManager
+  - L107 override fun handleBack(): Boolean
+  - L114 override fun endInput()
+  - L121 override fun dispose()
+  - L125 private fun stop()
+  - L130 private fun focus()
+  - L141 private fun scan()
+  - L153 private fun save(): Boolean
+  - L167 private fun updatePaste()
+  - L182 private fun round(color: Int, radius: Float): GradientDrawable
+  - L189 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L196 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
+  - L203 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L212 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L219 private fun render()
+  - L225 private fun renderMain()
+  - L278 private fun updateCountdown()
+  - L298 private fun sessionAlarm(): Alarms.Alarm?
+  - L303 private fun setSessionAlarm(at: Long): Alarms.Alarm
+  - L310 private fun toggleAlarm()
+  - L325 private fun alarmProblem(): String
+  - L345 private fun updateAlarm(s: ClaudeSession?, left: Long)
+  - L362 private companion object
+  - L367 private fun renderHistory()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (951 baris)
 - L38 class ClipPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val dirName: String = ""…
@@ -412,6 +453,21 @@ Format: L<baris> deklarasi.
   - L444 private fun lp(): LinearLayout.LayoutParams
   - L450 private fun renderChips()
   - L475 private fun build(): View
+
+## app/src/main/java/com/emrobinso/overlaycalc/ComposeHost.kt (219 baris)
+- L44 private class HostOwner : LifecycleOwner, SavedStateRegistryOwner
+  - L55 fun destroy()
+- L61 abstract class ComposePanel( protected val ctx: Context, protected val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
+  - L87 @Composable protected abstract fun Content()
+  - L89 fun installOwners(windowRoot: View)
+  - L94 override fun endInput()
+  - L103 override fun dispose()
+  - L109 private fun beginInput(e: EditText)
+  - L123 @Composable protected fun Field( value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), lines: Int = 1…
+  - L178 @Composable protected fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit)
+  - L192 @Composable protected fun Note(text: String)
+  - L197 @Composable protected fun Head(text: String)
+  - L202 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
@@ -538,6 +594,95 @@ Format: L<baris> deklarasi.
   - L647 private fun showMedia(f: File, audio: Boolean)
   - L726 private fun startTick()
   - L743 private fun stopMedia()
+
+## app/src/main/java/com/emrobinso/overlaycalc/KanbanCore.kt (198 baris)
+- L11 enum class Status(val label: String)
+- L13 enum class Repeat(val label: String)
+- L15 enum class Urgency
+- L17 data class Subtask(val text: String, val done: Boolean = false)
+- L19 data class Task( val id: Long, val title: String, val status: Status = Status.AKAN, val important: Boolean = false, val dueDate: LocalDate? = null, va…
+- L37 enum class HistoryRange(val label: String)
+- L39 object Kanban
+  - L44 fun urgency(t: Task, now: LocalDateTime): Urgency
+  - L57 fun sort(tasks: List<Task>, now: LocalDateTime): List<Task>
+  - L65 fun active(tasks: List<Task>): List<Task>
+  - L67 fun doingCount(tasks: List<Task>, exceptId: Long = -1): Int
+  - L70 fun canEnter(tasks: List<Task>, id: Long, to: Status): Boolean
+  - L73 fun nextId(tasks: List<Task>): Long
+  - L79 fun move(tasks: List<Task>, id: Long, to: Status, now: LocalDateTime): List<Task>?
+  - L96 fun nextDate(from: LocalDate, repeat: Repeat, today: LocalDate): LocalDate
+  - L110 private fun nextCopy(t: Task, id: Long, now: LocalDateTime): Task
+  - L127 fun update(tasks: List<Task>, edited: Task, now: LocalDateTime): List<Task>?
+  - L136 fun isStale(t: Task, now: LocalDateTime): Boolean
+  - L142 fun focused(tasks: List<Task>, today: LocalDate): List<Task>
+  - L146 fun toggleFocus(tasks: List<Task>, id: Long, today: LocalDate): List<Task>?
+  - L154 fun previousFocus(tasks: List<Task>, today: LocalDate): List<Task>
+  - L165 fun doneSince(tasks: List<Task>, today: LocalDate, days: Long = 7): List<Task>
+  - L169 fun overdue(tasks: List<Task>, now: LocalDateTime): List<Task>
+  - L172 fun stale(tasks: List<Task>, now: LocalDateTime): List<Task>
+  - L174 fun history(tasks: List<Task>, range: HistoryRange, label: String?, today: LocalDate): Map<LocalDate, List<Task>>
+  - L186 fun purge(tasks: List<Task>, now: LocalDateTime): List<Task>
+  - L189 fun restore(tasks: List<Task>, id: Long, now: LocalDateTime): List<Task>
+
+## app/src/main/java/com/emrobinso/overlaycalc/KanbanPanel.kt (655 baris)
+- L46 class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable)
+  - L91 override fun handleBack(): Boolean
+  - L98 override fun dispose()
+  - L103 private fun commit(new: List<Task>)
+  - L112 private fun refresh()
+  - L116 private fun select(i: Int)
+  - L124 private fun move(id: Long, to: Status)
+  - L131 private fun change(id: Long, f: (Task) -> Task)
+  - L136 @Composable override fun Content()
+  - L174 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
+  - L183 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
+  - L193 private fun colors(t: Task): Pair<Color, Color>
+  - L200 private fun info(t: Task): String
+  - L210 @Composable private fun Card(t: Task, star: Boolean, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {})
+  - L239 private fun setDraft(v: String)
+  - L244 private fun insert(token: String)
+  - L253 private fun addTasks()
+  - L270 @Composable private fun Todo()
+  - L312 @Composable private fun Section(title: String, list: List<Task>)
+  - L320 private fun setZoom(z: Float)
+  - L326 @Composable private fun Board()
+  - L384 @Composable private fun Lane(status: Status, modifier: Modifier)
+  - L405 @Composable private fun BoardCard(t: Task)
+  - L435 @Composable private fun Review()
+  - L450 @Composable private fun History()
+  - L470 @Composable private fun Trash()
+  - L489 private fun copy(text: String)
+  - L495 private fun resetForm()
+  - L501 private fun saveShortcut()
+  - L519 @Composable private fun Shortcuts()
+  - L562 private fun closeEditor()
+  - L569 @Composable private fun Editor(task: Task)
+
+## app/src/main/java/com/emrobinso/overlaycalc/KanbanParser.kt (150 baris)
+- L10 data class ParsedTask( val title: String, val dueDate: LocalDate?, val dueTime: LocalTime?, val important: Boolean, val label: String? )
+- L18 data class Shortcut(val name: String, val content: String)
+- L21 object KanbanParser
+  - L34 fun validName(name: String): Boolean
+  - L37 fun expand(text: String, shortcuts: List<Shortcut>): String
+  - L42 fun parse(input: String, now: LocalDateTime, shortcuts: List<Shortcut> = emptyList()): List<ParsedTask>
+  - L49 private fun parseLine(line: String, now: LocalDateTime): ParsedTask
+  - L104 private fun upcoming(today: LocalDate, day: DayOfWeek): LocalDate
+  - L106 private fun dayMonth(k: String, today: LocalDate): LocalDate?
+  - L120 fun isFull(content: String, now: LocalDateTime): Boolean
+  - L123 fun import(text: String, existing: List<Shortcut>): Pair<List<Shortcut>, List<String>>
+
+## app/src/main/java/com/emrobinso/overlaycalc/KanbanStore.kt (120 baris)
+- L17 class KanbanStore(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "", null, 1)
+  - L19 override fun onCreate(db: SQLiteDatabase)
+  - L24 override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int)
+  - L26 override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int)
+  - L29 fun tasks(): List<Task>
+  - L44 fun saveTasks(old: List<Task>, new: List<Task>)
+  - L64 fun shortcuts(): List<Shortcut>
+  - L72 fun putShortcut(s: Shortcut)
+  - L79 fun deleteShortcut(name: String)
+  - L83 private fun encode(t: Task): JSONObject
+  - L96 private fun decode(o: JSONObject): Task
 
 ## app/src/main/java/com/emrobinso/overlaycalc/MainActivity.kt (236 baris)
 - L56 class MainActivity : ComponentActivity()
@@ -694,7 +839,7 @@ Format: L<baris> deklarasi.
 - L8 class OverlayRoot(context: Context) : LinearLayout(context)
   - L11 override fun dispatchKeyEvent(event: KeyEvent): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (921 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (930 baris)
 - L38 class OverlayService : Service()
   - L40 companion object
   - L83 override fun onBind(intent: Intent?): IBinder?
@@ -730,16 +875,16 @@ Format: L<baris> deklarasi.
   - L495 private fun round(color: Int, radius: Float): GradientDrawable
   - L502 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
   - L521 private fun buildView()
-  - L780 private fun barButton(label: String, fg: Int): TextView
-  - L792 private fun press(k: String)
-  - L818 private fun trailingNumber(): String
-  - L824 private fun digit(d: String)
-  - L834 private fun dot()
-  - L846 private fun operator(op: String)
-  - L857 private fun percent()
-  - L862 private fun negate()
-  - L876 private fun equalsKey()
-  - L902 private fun refresh()
+  - L789 private fun barButton(label: String, fg: Int): TextView
+  - L801 private fun press(k: String)
+  - L827 private fun trailingNumber(): String
+  - L833 private fun digit(d: String)
+  - L843 private fun dot()
+  - L855 private fun operator(op: String)
+  - L866 private fun percent()
+  - L871 private fun negate()
+  - L885 private fun equalsKey()
+  - L911 private fun refresh()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Panel.kt (11 baris)
 - L6 interface Panel
@@ -747,10 +892,11 @@ Format: L<baris> deklarasi.
   - L9 fun endInput()
   - L10 fun dispose()
 
-## app/src/main/java/com/emrobinso/overlaycalc/PermissionActivity.kt (50 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/PermissionActivity.kt (58 baris)
 - L12 class PermissionActivity : Activity()
-  - L14 override fun onCreate(savedInstanceState: Bundle?)
-  - L42 override fun onRequestPermissionsResult( requestCode: Int, permissions: Array<out String>, grantResults: IntArray )
+  - L14 companion object
+  - L18 override fun onCreate(savedInstanceState: Bundle?)
+  - L50 override fun onRequestPermissionsResult( requestCode: Int, permissions: Array<out String>, grantResults: IntArray )
 
 ## app/src/main/java/com/emrobinso/overlaycalc/PinterestFetcher.kt (184 baris)
 - L14 object PinterestFetcher
@@ -1151,6 +1297,23 @@ Format: L<baris> deklarasi.
   - L55 fun storePersistsAndRejectsDuplicate()
   - L65 fun sessionChangesAfterFiveHours()
   - L79 fun pagination()
+
+## app/src/test/java/com/emrobinso/overlaycalc/KanbanTest.kt (131 baris)
+- L12 class KanbanTest
+  - L17 private fun one(s: String, sc: List<Shortcut> = emptyList())
+  - L18 private fun task(id: Long, status: Status = Status.AKAN, due: LocalDate? = null, time: LocalTime? = null)
+  - L21 @Test fun kataTanggal()
+  - L33 @Test fun tanggalAngka()
+  - L41 @Test fun jamLabelPenting()
+  - L52 @Test fun hanyaTanggalPertama()
+  - L58 @Test fun barisBulletDanShortcut()
+  - L66 @Test fun jenisDanImpor()
+  - L74 @Test fun urgensiDanUrutan()
+  - L85 @Test fun batasTiga()
+  - L94 @Test fun berulangSatuSalinan()
+  - L106 @Test fun bulananAkhirBulan()
+  - L113 @Test fun fokusDanSampah()
+  - L122 @Test fun konteksAi()
 
 ## app/src/test/java/com/emrobinso/overlaycalc/MindMapTest.kt (99 baris)
 - L11 class MindMapTest
