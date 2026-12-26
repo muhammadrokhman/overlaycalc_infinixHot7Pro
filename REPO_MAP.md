@@ -24,7 +24,7 @@ Format: L<baris> deklarasi.
   - L51 private fun commit( providers: List<Provider> = data.providers, pv: String = data.provider, roleplays: List<Roleplay> = data.roleplays, rp: String = d…
   - L59 private fun edit(p: Provider)
   - L60 private fun edit(r: Roleplay)
-  - L62 private fun setDraft(v: String)
+  - L62 private fun updateDraft(v: String)
   - L68 @Composable override fun Content()
   - L97 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
   - L106 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
@@ -639,12 +639,12 @@ Format: L<baris> deklarasi.
   - L193 private fun colors(t: Task): Pair<Color, Color>
   - L200 private fun info(t: Task): String
   - L210 @Composable private fun Card(t: Task, star: Boolean, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {})
-  - L239 private fun setDraft(v: String)
+  - L239 private fun updateDraft(v: String)
   - L244 private fun insert(token: String)
   - L253 private fun addTasks()
   - L270 @Composable private fun Todo()
   - L312 @Composable private fun Section(title: String, list: List<Task>)
-  - L320 private fun setZoom(z: Float)
+  - L320 private fun applyZoom(z: Float)
   - L326 @Composable private fun Board()
   - L384 @Composable private fun Lane(status: Status, modifier: Modifier)
   - L405 @Composable private fun BoardCard(t: Task)
