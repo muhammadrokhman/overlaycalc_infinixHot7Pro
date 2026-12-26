@@ -4,7 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.content.Intent
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.provider.Settings
 import android.util.TypedValue
 import android.os.Handler
 import android.os.Looper
@@ -65,6 +68,10 @@ class ClockPanel(
     private var setDaily = false
     private var alarmNote = ""
     private val alarmFmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
+    private val autostartHint =
+        "Infinix Hot 7 Pro (XOS): buka Pengaturan → Aplikasi (atau Manajemen aplikasi) → " +
+            "Overlay Calc → aktifkan 'Mulai otomatis' / 'Autostart'. Lalu di Baterai pilih 'Tanpa batasan'. " +
+            "Nama menu bisa sedikit berbeda, cari kata 'Autostart' atau 'Mulai otomatis'."
 
     private val loop = object : Runnable {
         override fun run() {
@@ -268,8 +275,32 @@ class ClockPanel(
 
     private fun quick(label: String, minutes: Int, accent: Boolean): TextView = chip(label, accent) {
         val at = System.currentTimeMillis() + minutes * 60_000L
-        Alarms.add(ctx, at, label, false)
-        alarmNote = "Alarm $label → ${alarmFmt.format(Date(at))}"
+        alarmNote = addAlarm(at, label, false, "Alarm $label")
+        renderAlarm()
+    }
+
+    /** Pasang alarm dan kembalikan pesan yang jelas, termasuk bila penjadwalan gagal. */
+    private fun addAlarm(at: Long, label: String, daily: Boolean, ok: String): String {
+        Alarms.add(ctx, at, label, daily)
+        val err = Alarms.lastError
+        return if (err == null) {
+            "$ok → ${alarmFmt.format(Date(at))}"
+        } else {
+            "⚠ Alarm disimpan tetapi GAGAL dijadwalkan ($err). Cek izin di bawah."
+        }
+    }
+
+    private fun openSettings(action: String) {
+        try {
+            val i = Intent(action)
+                .setData(Uri.parse("package:${ctx.packageName}"))
+                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            alarmNote = "Pengaturan dibuka. Kembali ke app setelah mengubah izin."
+        } catch (e: Exception) {
+            alarmNote = "HP ini tidak bisa membuka menu tersebut. Buka Pengaturan secara manual."
+        }
         renderAlarm()
     }
 
@@ -283,9 +314,37 @@ class ClockPanel(
         alarmBox.removeAllViews()
         alarmBox.addView(aRow(chip("← Jam", true) { closeAlarm() }))
         alarmBox.addView(aText("⏰ Alarm", 15f, p.display, true))
-        if (!notifOk()) {
-            alarmBox.addView(aText("⚠ Izin notifikasi belum diberikan, alarm tidak akan terlihat/terdengar. Beri izin di aplikasi utama.", 11f, p.display))
+
+        // Status izin: notifikasi (Android 13+), alarm tepat (Android 12+), baterai
+        alarmBox.addView(aText("Status izin:", 11f, p.displaySub))
+        alarmBox.addView(aText(
+            (if (notifOk()) "✔ Notifikasi: diizinkan" else "⚠ Notifikasi: BELUM diizinkan, alarm tidak akan terlihat/terdengar") +
+                "\n" + (if (Alarms.exactOk(ctx)) "✔ Alarm tepat: diizinkan" else "ℹ Alarm tepat: belum (disarankan Android 12+)") +
+                "\n" + (if (Alarms.batteryOk(ctx)) "✔ Baterai: tanpa batasan" else "⚠ Baterai: dibatasi, alarm bisa ditunda saat layar mati"),
+            11f, p.display
+        ))
+        val izinChips = ArrayList<TextView>()
+        izinChips.add(chip("Notifikasi", !notifOk()) { openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) })
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            izinChips.add(chip("Alarm tepat", !Alarms.exactOk(ctx)) { openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) })
         }
+        izinChips.add(chip("Baterai", !Alarms.batteryOk(ctx)) { openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) })
+        izinChips.add(chip("Petunjuk autostart", false) {
+            alarmNote = autostartHint
+            renderAlarm()
+        })
+        alarmBox.addView(aRow(*izinChips.toTypedArray()))
+
+        alarmBox.addView(aRow(chip("⏱ Tes alarm 10 detik", true) {
+            val err = Alarms.testRing(ctx)
+            alarmNote = if (err == null) {
+                "Tes alarm berbunyi dalam 10 detik. Alarm yang tersimpan tidak berubah."
+            } else {
+                "⚠ $err"
+            }
+            renderAlarm()
+        }))
+
         if (alarmNote.isNotEmpty()) alarmBox.addView(aText(alarmNote, 11f, p.displaySub))
 
         alarmBox.addView(aText("Dari sekarang:", 11f, p.displaySub))
@@ -325,8 +384,7 @@ class ClockPanel(
                 },
                 chip("Set alarm", true) {
                     val at = Alarms.nextTimeOfDay(setH, setM)
-                    Alarms.add(ctx, at, two(setH) + ":" + two(setM), setDaily)
-                    alarmNote = "Alarm dipasang → ${alarmFmt.format(Date(at))}"
+                    alarmNote = addAlarm(at, two(setH) + ":" + two(setM), setDaily, "Alarm dipasang")
                     renderAlarm()
                 }
             )
