@@ -76,7 +76,7 @@ abstract class ComposePanel(
                         surface = Color(p.bg), onSurface = Color(p.display),
                         onSurfaceVariant = Color(p.displaySub), surfaceContainer = Color(p.barBg)
                     )
-                ) { Content() }
+                ) { Body() }
             }
         }
     }
@@ -84,7 +84,7 @@ abstract class ComposePanel(
     override val view: View get() = compose
 
     @Composable
-    protected abstract fun Content()
+    protected abstract fun Body()
 
     fun installOwners(windowRoot: View) {
         windowRoot.setViewTreeLifecycleOwner(owner)

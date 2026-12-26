@@ -79,6 +79,7 @@ class FileManagerPanel(
     private val selected = LinkedHashSet<String>()
     private var selecting = false
     var onShareFolder: ((File) -> Unit)? = null
+    var onSyncFolder: ((File) -> Unit)? = null
     private var currentDir: File? = null
     private var clip: List<File> = emptyList()
     private var clipCut = false
@@ -809,6 +810,7 @@ class FileManagerPanel(
             if (selected.size == 1 && File(selected.first()).isDirectory) {
                 val sd = File(selected.first())
                 add("🌐 Bagikan") { onShareFolder?.invoke(sd) }
+                add("📡 Bagikan") { onSyncFolder?.invoke(sd) }
             }
             if (selected.any { File(it).isDirectory }) add(favLabel()) { toggleFavorites() }
             add("Info") { showInfoSelected() }
@@ -820,6 +822,7 @@ class FileManagerPanel(
             add("＋ Folder") { askNewFolder() }
             val shareDir = currentDir
             if (shareDir != null) add("🌐 Bagikan") { onShareFolder?.invoke(shareDir) }
+            if (shareDir != null) add("📡 Bagikan") { onSyncFolder?.invoke(shareDir) }
             if (clip.isNotEmpty()) add("Tempel (${clip.size})") { paste() }
             add("↻") { refreshAll() }
             if (!hasStorageAccess()) add("Beri izin") { requestPermission() }

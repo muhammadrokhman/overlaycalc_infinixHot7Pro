@@ -6,7 +6,6 @@ import android.net.nsd.NsdServiceInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -23,14 +22,20 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Sisi sumber fitur Sinkron: melayani isi Brankas (hanya baca) ke HP lain yang sudah disetujui.
+ * Sisi sumber fitur Sinkron: melayani isi Brankas, atau satu folder pilihan, (hanya baca)
+ * ke HP lain yang sudah disetujui.
  * Mati secara default, hidup manual, dan mati otomatis setelah tidak dipakai.
  */
 object SyncServer {
     const val PORT = 48731
     const val SERVICE_TYPE = "_ocalcsync._tcp."
     private const val IDLE_MS = 15 * 60 * 1000L
-    private const val MAX_CONN = 4
+    private const val MAX_CONN = 6
+    private const val MAX_LIST = 5000
+    const val MAX_PUSH_BYTES = 900_000
+    const val MAX_PUSH_NOTES = 100
+    private const val KEY_DIR = "sync_share_dir"
+    private const val KEY_LABEL = "sync_share_label"
 
     class Pending(val id: String, val name: String, val code: String) {
         private val latch = CountDownLatch(1)
@@ -48,6 +53,29 @@ object SyncServer {
                 latch.await(ms, TimeUnit.MILLISECONDS) && allowed
             } catch (e: InterruptedException) {
                 false
+            }
+        }
+    }
+
+    /** Catatan yang dikirim HP lain dan menunggu diterima atau ditolak. */
+    class NotePush(val name: String, val code: String, val notes: List<NotesTransfer.Note>) {
+        private val latch = CountDownLatch(1)
+
+        /** Papan tujuan bila diterima; null berarti ditolak. */
+        @Volatile
+        var board: String? = null
+            private set
+
+        fun resolve(toBoard: String?) {
+            board = toBoard
+            latch.countDown()
+        }
+
+        fun await(ms: Long): String? {
+            return try {
+                if (latch.await(ms, TimeUnit.MILLISECONDS)) board else null
+            } catch (e: InterruptedException) {
+                null
             }
         }
     }
@@ -83,6 +111,12 @@ object SyncServer {
         private set
 
     val pending = CopyOnWriteArrayList<Pending>()
+    val pushes = CopyOnWriteArrayList<NotePush>()
+
+    /** Hidup hanya untuk menerima catatan: daftar dan unduhan file ditolak. */
+    @Volatile
+    var notesOnly = false
+        private set
     private val active = AtomicInteger(0)
     private val denied = ConcurrentHashMap<String, Long>()
     private var appCtx: Context? = null
@@ -102,11 +136,41 @@ object SyncServer {
         deadline = System.currentTimeMillis() + IDLE_MS
     }
 
+    // ---------- folder yang dibagikan ----------
+
+    /** Folder pilihan; null berarti seluruh Brankas. Disimpan agar tidak melebar sendiri setelah proses mati. */
+    fun shareDir(ctx: Context): File? = Prefs.sp(ctx).getString(KEY_DIR, null)?.let { File(it) }
+
+    fun shareLabel(ctx: Context): String = Prefs.sp(ctx).getString(KEY_LABEL, null) ?: "Brankas"
+
+    fun scopeOf(ctx: Context, dir: File): ShareScope = ShareScope(dir, Vault.dir(ctx), ctx.filesDir.parentFile)
+
+    private fun scope(ctx: Context): ShareScope = scopeOf(ctx, shareDir(ctx) ?: Vault.dir(ctx))
+
+    fun setShare(ctx: Context, dir: File?, label: String) {
+        val e = Prefs.sp(ctx).edit()
+        if (dir == null || dir.canonicalFile == Vault.dir(ctx).canonicalFile) {
+            e.remove(KEY_DIR).remove(KEY_LABEL)
+        } else {
+            e.putString(KEY_DIR, dir.canonicalPath).putString(KEY_LABEL, SyncId.clean(label, 80))
+        }
+        e.apply()
+        changed()
+    }
+
     // ---------- siklus hidup ----------
 
     @Synchronized
-    fun start(ctx: Context) {
-        if (running || starting) return
+    fun start(ctx: Context, receiveOnly: Boolean = false) {
+        if (running || starting) {
+            // sumber penuh tidak pernah diturunkan; mode terima bisa dinaikkan jadi sumber penuh
+            if (!receiveOnly && notesOnly) {
+                notesOnly = false
+                changed()
+            }
+            return
+        }
+        notesOnly = receiveOnly
         starting = true
         lastError = ""
         appCtx = ctx.applicationContext
@@ -149,6 +213,8 @@ object SyncServer {
         unregisterNsd()
         for (p in pending) p.resolve(false)
         pending.clear()
+        for (p in pushes) p.resolve(null)
+        pushes.clear()
         if (wasRunning) changed()
     }
 
@@ -326,10 +392,20 @@ object SyncServer {
         val cid = SyncId.clean(hello.optString("id"), 64)
         val cname = SyncId.clean(hello.optString("name"), 40).ifEmpty { "HP lain" }
         if (cid.isEmpty()) return
-        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)))
+        ch.sendJson(okJson().put("sid", SyncId.id(ctx)).put("sname", SyncId.name(ctx)).put("v", 3))
 
+        ch.maxFrame = MAX_PUSH_BYTES + 200_000
         val auth = ch.recvJson()
+        ch.maxFrame = 64 * 1024
+        if (auth.optString("op") == "push") {
+            receivePush(ctx, ch, cid, cname, auth.optString("data"))
+            return
+        }
         if (auth.optString("op") != "auth") return
+        if (notesOnly) {
+            ch.sendJson(errJson("HP ini hanya sedang menerima catatan"))
+            return
+        }
         if (auth.optBoolean("chat")) {
             val t = trusted(ctx).firstOrNull { it.id == cid }
             Chat.serve(ctx, ch, cid, cname, t?.hash, auth.optString("proof")) { touch() }
@@ -376,63 +452,108 @@ object SyncServer {
         while (running) {
             val r = ch.recvJson()
             touch()
+            if (notesOnly) return
             when (r.optString("op")) {
                 "list" -> sendList(ctx, ch)
-                "get" -> sendFile(ctx, ch, r.optString("rel"))
+                "get" -> sendFile(ctx, ch, r)
+                "thumb" -> sendThumb(ctx, ch, r)
                 "bye" -> return
                 else -> ch.sendJson(errJson("Perintah tidak dikenal"))
             }
         }
     }
 
+    /** Kiriman catatan tidak memakai kepercayaan: setiap kiriman harus diterima pemilik HP. */
+    private fun receivePush(ctx: Context, ch: SecureChannel, cid: String, cname: String, data: String) {
+        val parsed = NotesTransfer.parse(data)
+        val notes = parsed.notes
+        if (notes == null || notes.isEmpty() || notes.size > MAX_PUSH_NOTES) {
+            ch.sendJson(errJson(parsed.error ?: "Jumlah catatan tidak valid"))
+            return
+        }
+        val last = denied[cid] ?: 0L
+        if (System.currentTimeMillis() - last < 5000 || pushes.size >= 3) {
+            ch.sendJson(errJson("Sibuk, coba lagi sebentar"))
+            return
+        }
+        val push = NotePush(cname, ch.code, notes)
+        pushes.add(push)
+        touch()
+        listener?.onPending()
+        changed()
+        val board = push.await(60000)
+        pushes.remove(push)
+        changed()
+        if (board == null) {
+            denied[cid] = System.currentTimeMillis()
+            ch.sendJson(errJson("Ditolak atau waktu habis"))
+            return
+        }
+        val added = NotesTransfer.apply(ctx, board, notes, false).first
+        ch.sendJson(okJson().put("added", added).put("skipped", notes.size - added))
+    }
+
     private fun sendList(ctx: Context, ch: SecureChannel) {
+        val sc = scope(ctx)
+        if (!sc.valid) {
+            ch.sendJson(errJson("Folder yang dibagikan sudah tidak ada"))
+            return
+        }
         val arr = JSONArray()
-        for (e in Vault.listAll(ctx)) {
+        fun add(rel: String, f: File, src: String, tags: List<String>, coll: String, fav: Boolean) {
             arr.put(
                 JSONObject()
-                    .put("r", e.rel)
-                    .put("n", e.file.name)
-                    .put("s", e.size)
-                    .put("m", e.mtime)
-                    .put("src", e.source)
-                    .put("t", JSONArray(e.tags))
-                    .put("c", e.coll)
-                    .put("f", e.fav)
+                    .put("r", rel)
+                    .put("n", f.name)
+                    .put("s", f.length())
+                    .put("m", f.lastModified())
+                    .put("src", src)
+                    .put("t", JSONArray(tags))
+                    .put("c", coll)
+                    .put("f", fav)
             )
         }
-        ch.sendJson(okJson().put("items", arr))
+        if (sc.inVault) {
+            for (e in Vault.listAll(ctx)) {
+                if (sc.resolve(e.rel) != null) add(e.rel, e.file, e.source, e.tags, e.coll, e.fav)
+            }
+        } else {
+            val label = shareLabel(ctx)
+            for (f in sc.walk(MAX_LIST)) add(sc.relOf(f), f, label, emptyList(), "", false)
+        }
+        ch.sendJson(okJson().put("items", arr).put("label", shareLabel(ctx)).put("cut", !sc.inVault && arr.length() >= MAX_LIST))
     }
 
-    /** Hanya file biasa di dalam folder Brankas; tautan simbolik dan path keluar folder ditolak. */
-    private fun resolve(ctx: Context, rel: String): File? {
-        if (rel.isEmpty() || rel.length > 600) return null
-        val root = Vault.dir(ctx).canonicalFile
-        val f = File(root, rel)
-        val c = f.canonicalFile
-        if (!c.path.startsWith(root.path + File.separator)) return null
-        if (!c.isFile || FileOps.isSymlink(f)) return null
-        return c
+    private fun sendThumb(ctx: Context, ch: SecureChannel, r: JSONObject) {
+        val sc = scope(ctx)
+        val rel = r.optString("rel")
+        val f = sc.resolve(rel)
+        val t = if (f == null) null else VaultThumbs.get(ctx, f, if (sc.inVault) rel else "ext:" + f.path, r.optInt("size", 256))
+        val bytes = if (t != null && t.length() < 1024 * 1024) t.readBytes() else null
+        ch.sendJson(okJson().put("len", bytes?.size ?: 0))
+        if (bytes != null) ch.sendBytes(bytes)
     }
 
-    private fun sendFile(ctx: Context, ch: SecureChannel, rel: String) {
-        val f = resolve(ctx, rel)
+    /** Protokol 2: bisa mulai dari posisi tertentu dan ditutup dengan SHA-256 seluruh file. */
+    private fun sendFile(ctx: Context, ch: SecureChannel, r: JSONObject) {
+        val f = scope(ctx).resolve(r.optString("rel"))
         if (f == null) {
             ch.sendJson(errJson("File tidak ditemukan"))
             return
         }
+        val v2 = r.optInt("v") >= 2
         val size = f.length()
-        ch.sendJson(okJson().put("size", size))
-        val buf = ByteArray(64 * 1024)
-        var left = size
-        FileInputStream(f).use { ins ->
-            while (left > 0) {
-                val want = if (left < buf.size) left.toInt() else buf.size
-                val n = ins.read(buf, 0, want)
-                if (n <= 0) throw IOException("File berubah saat dibaca")
-                ch.sendBytes(buf, n)
-                left -= n
-                touch()
-            }
+        val mtime = f.lastModified()
+        var off = if (v2) r.optLong("off") else 0L
+        if (off < 0 || off > size || r.optLong("size") != size || r.optLong("mtime") != mtime) off = 0L
+        ch.sendJson(okJson().put("size", size).put("mtime", mtime).put("off", off))
+        val sha = Resume.send(f, off, size) { buf, n ->
+            ch.sendBytes(buf, n)
+            touch()
+        }
+        if (v2) {
+            if (f.length() != size || f.lastModified() != mtime) ch.sendJson(errJson("File sumber berubah"))
+            else ch.sendJson(okJson().put("sha", sha))
         }
     }
 }

@@ -65,7 +65,7 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
     }
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val names = listOf("Model" to "🧩", "Roleplay" to "🎭", "Chat" to "💬", "Context" to "📄")
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
