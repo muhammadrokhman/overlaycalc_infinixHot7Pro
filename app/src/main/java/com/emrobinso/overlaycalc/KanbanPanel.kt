@@ -133,7 +133,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
     // ---------- kerangka ----------
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         LaunchedEffect(Unit) {
             while (true) {
                 delay(30_000)
