@@ -236,7 +236,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
 
     // ---------- To-do ----------
 
-    private fun setDraft(v: String) {
+    private fun updateDraft(v: String) {
         draft = v
         sp.edit().putString("kb_draft", v).apply()
     }
@@ -246,7 +246,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
         val at = e?.selectionStart?.coerceIn(0, draft.length) ?: draft.length
         val before = draft.substring(0, at)
         val add = (if (before.isEmpty() || before.last().isWhitespace()) "" else " ") + token + " "
-        setDraft(before + add + draft.substring(at))
+        updateDraft(before + add + draft.substring(at))
         e?.post { e.setSelection((at + add.length).coerceAtMost(e.text.length)) }
     }
 
@@ -263,13 +263,13 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                 it.label, createdAt = now)
         })
         message = "${parsed.size} tugas ditambahkan"
-        setDraft("")
+        updateDraft("")
     }
 
     @Composable
     private fun Todo() = Screen {
         val today = now.toLocalDate()
-        Field(draft, "Tugas baru… (satu per baris atau ;)", { setDraft(it) }, lines = 2, ref = { inputRef = it })
+        Field(draft, "Tugas baru… (satu per baris atau ;)", { updateDraft(it) }, lines = 2, ref = { inputRef = it })
         Chips {
             Chip("Tambah", true) { addTasks() }
             Chip(if (asIdea) "Masuk: Ide" else "Masuk: Akan") { asIdea = !asIdea }
@@ -317,7 +317,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
 
     // ---------- Papan ----------
 
-    private fun setZoom(z: Float) {
+    private fun applyZoom(z: Float) {
         zoom = z.coerceIn(0.6f, 1.6f)
         sp.edit().putFloat("kb_zoom", zoom).apply()
     }
@@ -331,9 +331,9 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                     columns.clear()
                     sp.edit().putBoolean("kb_fit", fit).apply()
                 }
-                Chip("−") { setZoom(zoom - 0.1f) }
-                Chip("${(zoom * 100).toInt()}%") { setZoom(1f) }
-                Chip("+") { setZoom(zoom + 0.1f) }
+                Chip("−") { applyZoom(zoom - 0.1f) }
+                Chip("${(zoom * 100).toInt()}%") { applyZoom(1f) }
+                Chip("+") { applyZoom(zoom + 0.1f) }
             }
             Box(
                 Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
@@ -343,7 +343,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                             val e = awaitPointerEvent(PointerEventPass.Initial)
                             if (e.changes.count { it.pressed } >= 2) {
                                 val z = e.calculateZoom()
-                                if (z != 1f) setZoom(zoom * z)
+                                if (z != 1f) applyZoom(zoom * z)
                                 e.changes.forEach { it.consume() }
                             }
                         } while (e.changes.any { it.pressed })

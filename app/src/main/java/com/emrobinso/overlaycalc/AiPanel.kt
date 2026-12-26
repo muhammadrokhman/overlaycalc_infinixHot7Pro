@@ -59,7 +59,7 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
     private fun edit(p: Provider) = commit(providers = data.providers.map { if (it.name == p.name) p else it })
     private fun edit(r: Roleplay) = commit(roleplays = data.roleplays.map { if (it.name == r.name) r else it })
 
-    private fun setDraft(v: String) {
+    private fun updateDraft(v: String) {
         draft = v
         sp.edit().putString("ai_draft", v).apply()
     }
@@ -243,11 +243,11 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 r.messages.forEach { Bubble(it) }
             }
-            Field(draft, "Tulis pesan…", { setDraft(it) })
+            Field(draft, "Tulis pesan…", { updateDraft(it) })
             Chips {
                 Chip("Kirim", true, draft.isNotBlank()) {
                     edit(AiCore.send(roleplay, provider, draft))
-                    setDraft("")
+                    updateDraft("")
                 }
                 Chip("Isi pesan contoh") {
                     var x = roleplay
