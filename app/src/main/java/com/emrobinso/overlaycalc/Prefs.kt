@@ -85,9 +85,15 @@ object Prefs {
         sp(c).edit().putBoolean(K_FM_HIDDEN, v).apply()
     }
 
-    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 8)
+    fun mode(c: Context): Int = sp(c).getInt(K_MODE, 0).coerceIn(0, 9)
     fun setMode(c: Context, v: Int) {
-        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 8)).apply()
+        sp(c).edit().putInt(K_MODE, v.coerceIn(0, 9)).apply()
+    }
+
+    /** Tab terakhir di dalam grup Support (mode 1..9). */
+    fun supportTab(c: Context): Int = sp(c).getInt("support_tab", 1).coerceIn(1, 9)
+    fun setSupportTab(c: Context, v: Int) {
+        sp(c).edit().putInt("support_tab", v.coerceIn(1, 9)).apply()
     }
 
     fun clockFlags(c: Context): Int = sp(c).getInt(K_CLOCK, 255)

@@ -49,7 +49,10 @@ class ClaudePanel(
     private val barRest = View(ctx)
     private val barText = TextView(ctx)
     private val countdown = TextView(ctx)
-    private val alarmBtn = TextView(ctx)
+    private val endBtn = TextView(ctx)
+    private val plusBtn = TextView(ctx)
+    private val cancelBtn = TextView(ctx)
+    private val alarmInfo = TextView(ctx)
     private val pasteBtn = TextView(ctx)
     private val pasteNote = TextView(ctx)
 
@@ -252,16 +255,8 @@ class ClaudePanel(
         add(barText)
 
         style(countdown, 13f, p.display, true)
-        chip(alarmBtn, "⏰", false) { toggleAlarm() }
-        val sessionRow = LinearLayout(ctx)
-        sessionRow.gravity = Gravity.CENTER_VERTICAL
-        (countdown.parent as? ViewGroup)?.removeView(countdown)
-        (alarmBtn.parent as? ViewGroup)?.removeView(alarmBtn)
-        sessionRow.addView(countdown, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        sessionRow.addView(alarmBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)))
-        add(sessionRow)
-        if (alarmNote.isNotEmpty()) add(text(alarmNote, 11f, p.display))
-        updateCountdown()
+        add(countdown)
+        renderAlarm()
 
         add(chip(pasteBtn, "Paste", true) { scan() }, dp(34))
         style(pasteNote, 11f, p.displaySub)
@@ -300,25 +295,53 @@ class ClaudePanel(
         return Alarms.list(ctx).firstOrNull { it.id == id && it.label == ALARM_LABEL }
     }
 
-    private fun setSessionAlarm(at: Long): Alarms.Alarm {
+    private fun setSessionAlarm(at: Long, followSession: Boolean): Alarms.Alarm {
         sessionAlarm()?.let { Alarms.remove(ctx, it.id) }
         val a = Alarms.add(ctx, at, ALARM_LABEL, false)
-        Prefs.sp(ctx).edit().putInt(K_ALARM, a.id).apply()
+        Prefs.sp(ctx).edit().putInt(K_ALARM, a.id).putBoolean(K_FOLLOW, followSession).apply()
         return a
     }
 
-    private fun toggleAlarm() {
-        val s = ClaudeData.sessions(records).lastOrNull() ?: return
-        if (s.end <= System.currentTimeMillis()) return
-        val a = sessionAlarm()
-        if (a != null && a.on) {
-            Alarms.remove(ctx, a.id)
-            alarmNote = ""
-        } else {
-            setSessionAlarm(s.end)
-            alarmNote = alarmProblem()
-        }
+    private fun schedule(at: Long, followSession: Boolean) {
+        setSessionAlarm(at, followSession)
+        alarmNote = alarmProblem()
         render()
+    }
+
+    /** Sama seperti tab Jam: dipasang dari jam HP, tidak bergantung pada "waktu" di JSON. */
+    private fun renderAlarm() {
+        val row = LinearLayout(ctx)
+        chip(plusBtn, "⏰ +5 jam", true) { schedule(System.currentTimeMillis() + ClaudeData.SESSION_MS, false) }
+        chip(endBtn, "⏰ Akhir sesi", false) {
+            val s = ClaudeData.sessions(records).lastOrNull()
+            if (s != null && s.end > System.currentTimeMillis()) schedule(s.end, true)
+        }
+        for (b in listOf(plusBtn, endBtn)) {
+            (b.parent as? ViewGroup)?.removeView(b)
+            val lp = LinearLayout.LayoutParams(0, dp(32), 1f)
+            lp.setMargins(dp(2), 0, dp(2), 0)
+            row.addView(b, lp)
+        }
+        add(row)
+
+        style(alarmInfo, 12f, p.display, true)
+        add(alarmInfo)
+        add(chip(cancelBtn, "Batalkan alarm", false) {
+            sessionAlarm()?.let { Alarms.remove(ctx, it.id) }
+            alarmNote = ""
+            render()
+        }, dp(30))
+        add(chip(TextView(ctx), "⏱ Tes alarm 10 detik", false) {
+            alarmNote = Alarms.testRing(ctx) ?: alarmProblem().ifEmpty { "Tes alarm berbunyi dalam 10 detik." }
+            render()
+        }, dp(30))
+
+        val warn = ArrayList<String>()
+        if (!Alarms.exactOk(ctx)) warn.add("alarm tepat belum diizinkan")
+        if (!Alarms.batteryOk(ctx)) warn.add("baterai masih dibatasi")
+        if (warn.isNotEmpty()) add(text("⚠ ${warn.joinToString(", ")}. Atur di tab Jam → Alarm.", 11f, p.displaySub))
+        if (alarmNote.isNotEmpty()) add(text(alarmNote, 11f, p.display))
+        updateCountdown()
     }
 
     /** Pesan bila alarm tidak akan berbunyi; meminta izin notifikasi bila belum ada. */
@@ -341,26 +364,23 @@ class ClaudePanel(
         return ""
     }
 
-    /** Tombol hanya tampil selama sesi masih dihitung. Alarm ikut pindah bila akhir sesi berubah. */
+    /** Alarm "akhir sesi" ikut pindah bila akhir sesi berubah. Alarm tidak pernah dihapus otomatis. */
     private fun updateAlarm(s: ClaudeSession?, left: Long) {
+        val running = s != null && left > 0
         var a = sessionAlarm()?.takeIf { it.on }
-        if (s == null || left <= 0) {
-            alarmBtn.visibility = View.GONE
-            // sisa alarm yang tidak lagi cocok dengan sesi mana pun
-            if (a != null && a.at > System.currentTimeMillis() + 60_000L) Alarms.remove(ctx, a.id)
-            return
+        if (a != null && s != null && running && Prefs.sp(ctx).getBoolean(K_FOLLOW, true) && a.at != s.end) {
+            a = setSessionAlarm(s.end, true)
         }
-        if (a != null && a.at != s.end) a = setSessionAlarm(s.end)
-        val on = a != null
-        alarmBtn.visibility = View.VISIBLE
-        alarmBtn.text = if (on) "⏰ " + SimpleDateFormat("HH:mm", Locale.US).format(Date(s.end)) else "⏰"
-        alarmBtn.alpha = if (on) 1f else 0.5f
-        alarmBtn.setTextColor(if (on) p.opFg else p.funcFg)
-        alarmBtn.background = round(if (on) p.opBg else p.funcBg, dp(10).toFloat())
+        endBtn.isEnabled = running
+        endBtn.alpha = if (running) 1f else 0.4f
+        endBtn.text = if (s != null && running) "⏰ Akhir sesi " + SimpleDateFormat("HH:mm", Locale.US).format(Date(s.end)) else "⏰ Akhir sesi"
+        alarmInfo.text = if (a != null) "Alarm aktif: " + SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(a.at)) else "Alarm belum dipasang"
+        cancelBtn.visibility = if (a != null) View.VISIBLE else View.GONE
     }
 
     private companion object {
         const val K_ALARM = "claude_alarm_id"
+        const val K_FOLLOW = "claude_alarm_follow"
         const val ALARM_LABEL = "Sesi Claude berakhir"
     }
 

@@ -31,6 +31,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -556,9 +557,8 @@ class OverlayService : Service() {
             title.gravity = Gravity.CENTER_VERTICAL
             bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         } else {
-            val names = arrayOf("Kalkulator", "Jam", "Klip", "Volume", "Baterai", "claudeculator", "Mindmap", "Kanban", "AI")
-            val icons = arrayOf("🧮", "🕐", "📋", "🔊", "🔋", "🤖", "🧠", "🗂", "✨")
-            val n = names.size
+            // toggle dua keadaan: Kalkulator <-> Support (tab lain lewat navigasi bawah)
+            val support = modeNow != 0
             val seg = LinearLayout(this)
             seg.orientation = LinearLayout.HORIZONTAL
             seg.gravity = Gravity.CENTER_VERTICAL
@@ -566,14 +566,14 @@ class OverlayService : Service() {
             seg.setPadding(dp(10), 0, dp(10), 0)
             seg.isClickable = true
             val label = TextView(this)
-            label.text = icons[modeNow] + " " + names[modeNow]
+            label.text = if (support) "🧰 Support" else "🧮 Kalkulator"
             label.setTextColor(p.opFg)
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             label.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             label.maxLines = 1
             seg.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val dots = TextView(this)
-            dots.text = (0 until n).joinToString("") { if (it == modeNow) "●" else "○" }
+            dots.text = if (support) "○●" else "●○"
             dots.setTextColor(p.opFg)
             dots.alpha = 0.8f
             dots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7f)
@@ -581,11 +581,12 @@ class OverlayService : Service() {
             dlp.leftMargin = dp(8)
             seg.addView(dots, dlp)
             seg.setOnClickListener {
-                panel?.endInput()
-                // meninggalkan mode Jam: timer otomatis nonaktif
-                if (Prefs.mode(this) == 1) Prefs.setClockRun(this, false, Prefs.clockFps(this))
-                Prefs.setMode(this, (Prefs.mode(this) + 1) % n)
-                handler.post { rebuild() }
+                if (support) {
+                    Prefs.setSupportTab(this, modeNow)
+                    switchMode(0)
+                } else {
+                    switchMode(Prefs.supportTab(this))
+                }
             }
             val slp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28))
             bar.addView(seg, slp)
@@ -675,6 +676,10 @@ class OverlayService : Service() {
             host.installOwners(col)
             panel = host
             col.addView(host.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 9) {
+            val about = AboutPanel(this, p) { minimizeToBubble() }
+            panel = about
+            col.addView(about.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             DocsSeed.seedPrompt(this)
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
@@ -738,6 +743,12 @@ class OverlayService : Service() {
         col.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
         }
 
+        if (!secretMode && modeNow != 0) {
+            val nlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+            nlp.topMargin = dp(4)
+            col.addView(supportBar(p, modeNow), nlp)
+        }
+
         // handle resize (kanan bawah)
         val foot = LinearLayout(this)
         foot.orientation = LinearLayout.HORIZONTAL
@@ -784,6 +795,61 @@ class OverlayService : Service() {
 
         rootView = col
         refresh()
+    }
+
+    private fun switchMode(to: Int) {
+        panel?.endInput()
+        // meninggalkan mode Jam: timer otomatis nonaktif
+        if (Prefs.mode(this) == 1 && to != 1) Prefs.setClockRun(this, false, Prefs.clockFps(this))
+        Prefs.setMode(this, to)
+        handler.post { rebuild() }
+    }
+
+    /** Navigasi bawah grup Support: tab aktif = ikon + nama, tab lain = ikon saja. */
+    private fun supportBar(p: Palette, active: Int): View {
+        // urutan = nomor mode 1..9
+        val tabs = listOf(
+            "🕐" to "Jam", "📋" to "Klip", "🔊" to "Volume", "🔋" to "Baterai", "🤖" to "claudeculator",
+            "🧠" to "Mindmap", "🗂" to "Kanban", "✨" to "AI", "ℹ️" to "About"
+        )
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        var current: View? = null
+        tabs.forEachIndexed { i, (icon, name) ->
+            val mode = i + 1
+            val on = mode == active
+            val cell = TextView(this)
+            cell.text = if (on) "$icon $name" else icon
+            cell.gravity = Gravity.CENTER
+            cell.maxLines = 1
+            cell.setTextColor(if (on) p.opFg else p.barFg)
+            cell.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 12f else 15f)
+            cell.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            cell.minWidth = dp(26)
+            cell.setPadding(dp(if (on) 8 else 2), 0, dp(if (on) 8 else 2), 0)
+            if (on) {
+                cell.background = round(p.opBg, dp(18).toFloat())
+                current = cell
+            }
+            cell.isClickable = true
+            cell.setOnClickListener {
+                if (!on) {
+                    Prefs.setSupportTab(this, mode)
+                    switchMode(mode)
+                }
+            }
+            bar.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }
+        val scroll = HorizontalScrollView(this)
+        scroll.isFillViewport = true
+        scroll.isHorizontalScrollBarEnabled = false
+        scroll.background = round(p.barBg, dp(22).toFloat())
+        scroll.setPadding(dp(4), dp(4), dp(4), dp(4))
+        scroll.addView(bar, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // layar sempit: pastikan tab aktif terlihat
+        scroll.post { current?.let { scroll.scrollTo(maxOf(0, it.left - (scroll.width - it.width) / 2), 0) } }
+        return scroll
     }
 
     private fun barButton(label: String, fg: Int): TextView {

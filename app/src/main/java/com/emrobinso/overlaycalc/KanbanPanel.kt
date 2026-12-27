@@ -17,10 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -143,16 +142,6 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
         val names = listOf("To-do" to "✅", "Papan" to "📊", "Review" to "🔍", "Riwayat" to "📅", "Sampah" to "🗑", "Shortcut" to "⚡")
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
-                    names.forEachIndexed { i, (name, icon) ->
-                        Tab(
-                            selected = tab == i,
-                            onClick = { select(i) },
-                            text = { Text(name, fontSize = 11.sp) },
-                            icon = { Text(icon, fontSize = 13.sp) }
-                        )
-                    }
-                }
                 if (message.isNotEmpty()) Note(message)
                 Box(Modifier.weight(1f).fillMaxWidth().padding(4.dp)) {
                     when (tab) {
@@ -164,9 +153,30 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                         else -> Shortcuts()
                     }
                 }
+                SubTabs(names)
             }
             editing?.let { Editor(it) }
             confirm?.let { (text, yes) -> Confirm(text, { confirm = null }) { confirm = null; yes() } }
+        }
+    }
+
+    /** Sub-tab di bawah, lebar dibagi rata supaya pas di layar. */
+    @Composable
+    private fun SubTabs(names: List<Pair<String, String>>) {
+        Row(Modifier.fillMaxWidth().background(Color(p.barBg), RoundedCornerShape(10.dp)).padding(2.dp)) {
+            names.forEachIndexed { i, (name, icon) ->
+                val fg = Color(if (tab == i) p.opFg else p.barFg)
+                Column(
+                    Modifier.weight(1f)
+                        .background(if (tab == i) Color(p.opBg) else Color.Transparent, RoundedCornerShape(8.dp))
+                        .clickable { select(i) }
+                        .padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(icon, fontSize = 11.sp, lineHeight = 13.sp, color = fg)
+                    Text(name, fontSize = 8.sp, lineHeight = 10.sp, color = fg, maxLines = 1, softWrap = false)
+                }
+            }
         }
     }
 
@@ -222,6 +232,8 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                     val i = info(t)
                     if (i.isNotEmpty()) Text(i, color = fg, fontSize = 10.sp)
                 }
+                Text("⧉", color = fg, fontSize = 18.sp,
+                    modifier = Modifier.clickable { copyTask(t) }.padding(horizontal = 2.dp))
                 if (star && !done) {
                     Text(if (t.focusDate == now.toLocalDate()) "★" else "☆", color = fg, fontSize = 18.sp,
                         modifier = Modifier.clickable {
@@ -232,6 +244,13 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
             }
             extra()
         }
+    }
+
+    /** Hanya judul tugas: tanpa urgensi, label, maupun waktu. */
+    private fun copyTask(t: Task) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("tugas", t.title))
+        message = "Tugas disalin"
     }
 
     // ---------- To-do ----------
@@ -269,7 +288,8 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
     @Composable
     private fun Todo() = Screen {
         val today = now.toLocalDate()
-        Field(draft, "Tugas baru… (satu per baris atau ;)", { updateDraft(it) }, lines = 2, ref = { inputRef = it })
+        ActionField(draft, "Tugas baru… (satu per baris atau ;)", { updateDraft(it) }, lines = 2,
+            ref = { inputRef = it }, onEmptyClipboard = { message = "Clipboard kosong" })
         Chips {
             Chip("Tambah", true) { addTasks() }
             Chip(if (asIdea) "Masuk: Ide" else "Masuk: Akan") { asIdea = !asIdea }
@@ -476,6 +496,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                 Head(t.title)
                 Chips {
                     Chip("Pulihkan", true) { refresh(); commit(Kanban.restore(tasks, t.id, now)) }
+                    Chip("⧉ Salin") { copyTask(t) }
                     Chip("Hapus permanen") {
                         confirm = "Hapus permanen \"${t.title}\"?" to { commit(tasks.filter { it.id != t.id }) }
                     }
@@ -522,8 +543,9 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
                 "jam 9 / 14.30, ! atau !penting, #label. Pisahkan tugas dengan baris baru atau ;. Pakai /nama untuk shortcut."
         )
         Head(if (scEditing == null) "Buat shortcut" else "Edit /$scEditing")
-        Field(scName, "nama", { scName = it })
-        Field(scContent, "isi", { scContent = it }, lines = 2)
+        val empty = { message = "Clipboard kosong" }
+        ActionField(scName, "nama", { scName = it }, onEmptyClipboard = empty)
+        ActionField(scContent, "isi", { scContent = it }, lines = 2, onEmptyClipboard = empty)
         Chips {
             Chip("Simpan", true) { saveShortcut() }
             Chip("Batal") { resetForm() }
@@ -545,7 +567,7 @@ class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : Comp
             }
         }
         Head("Impor")
-        Field(importText, "/nama = isi (satu per baris)", { importText = it }, lines = 3)
+        ActionField(importText, "/nama = isi (satu per baris)", { importText = it }, lines = 3, onEmptyClipboard = empty)
         Chips {
             Chip("Impor", true) {
                 val (ok, failed) = KanbanParser.import(importText, shortcuts)

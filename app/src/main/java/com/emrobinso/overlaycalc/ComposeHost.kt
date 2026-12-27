@@ -1,5 +1,6 @@
 package com.emrobinso.overlaycalc
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,6 +174,56 @@ abstract class ComposePanel(
                 ref?.invoke(e)
             }
         )
+    }
+
+    /** Field dengan tombol ✕ (kosongkan) dan 📋 (tempel dari clipboard). */
+    @Composable
+    protected fun ActionField(
+        value: String,
+        hint: String,
+        onChange: (String) -> Unit,
+        lines: Int = 1,
+        ref: ((EditText) -> Unit)? = null,
+        onEmptyClipboard: () -> Unit = {}
+    ) {
+        val box = remember { arrayOfNulls<EditText>(1) }
+        val buttons: @Composable () -> Unit = {
+            Chip("✕") {
+                box[0]?.text?.clear()
+                onChange("")
+            }
+            Chip("📋") { box[0]?.let { paste(it, onEmptyClipboard) } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Field(value, hint, onChange, Modifier.weight(1f), lines, ref = {
+                box[0] = it
+                ref?.invoke(it)
+            })
+            if (lines > 1) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() } else buttons()
+        }
+    }
+
+    /** Android 10+ hanya mengizinkan baca clipboard saat jendela fokus, jadi tunggu fokusnya dulu. */
+    private fun paste(e: EditText, onEmpty: () -> Unit, tries: Int = 10) {
+        if (tries == 10) beginInput(e)
+        if (input !== e) return
+        if (!e.hasWindowFocus() && tries > 0) {
+            e.postDelayed({ paste(e, onEmpty, tries - 1) }, 100)
+            return
+        }
+        val text = try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
+        } catch (ex: Exception) {
+            null
+        }
+        if (text.isNullOrEmpty()) {
+            onEmpty()
+            return
+        }
+        val a = e.selectionStart.coerceAtLeast(0)
+        val b = e.selectionEnd.coerceAtLeast(0)
+        e.text.replace(minOf(a, b), maxOf(a, b), text)
     }
 
     @Composable
