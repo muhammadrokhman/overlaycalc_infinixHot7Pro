@@ -1,54 +1,81 @@
 # Peta repo (otomatis, jangan diedit)
 Format: L<baris> deklarasi.
 
-## app/src/main/java/com/emrobinso/overlaycalc/AboutPanel.kt (80 baris)
-- L17 class AboutPanel( private val ctx: Context, private val p: Palette, private val onOpened: () -> Unit ) : Panel
-  - L22 companion object
-  - L30 override fun handleBack(): Boolean
-  - L31 override fun endInput()
-  - L32 override fun dispose()
-  - L34 private fun text(t: String, size: Float, color: Int): TextView
-  - L45 private fun build(): View
+## app/src/main/java/com/emrobinso/overlaycalc/AboutPanel.kt (87 baris)
+- L18 class AboutPanel( private val ctx: Context, private val p: Palette, private val onOpened: () -> Unit ) : Panel
+  - L23 companion object
+  - L31 override fun handleBack(): Boolean
+  - L32 override fun endInput()
+  - L33 override fun dispose()
+  - L35 private fun text(t: String, size: Float, color: Int): TextView
+  - L46 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/AiCore.kt (120 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/AiClient.kt (266 baris)
+- L20 object AiClient
+  - L38 private class Call
+  - L45 private class HttpError(val code: Int, message: String) : IOException(message)
+  - L47 private fun check(p: Provider, url: String): String?
+  - L54 fun send(store: AiStore, data: AiData, p: Provider, r: Roleplay, draft: String): String?
+  - L80 fun cancel()
+  - L87 private fun finish(store: AiStore, name: String, draft: String, call: Call, reply: String?, problem: String)
+  - L111 fun models(p: Provider, done: (List<String>, String) -> Unit)
+  - L131 private fun <T> withFallback(p: Provider, run: (Provider) -> T): T
+  - L142 private fun describe(p: Provider, e: Exception): String
+  - L151 private fun request(p: Provider, url: String, body: JSONObject?, call: Call?): JSONObject
+  - L190 private fun read(input: InputStream): String
+  - L202 private fun message(role: String, text: String)
+  - L204 private fun chat(p: Provider, c: AiContext, call: Call): String
+  - L254 private fun texts(parts: JSONArray): String
+  - L257 private fun listModels(p: Provider): List<String>
+
+## app/src/main/java/com/emrobinso/overlaycalc/AiCore.kt (190 baris)
 - L5 data class Provider( val name: String, val baseUrl: String = "", val builtIn: Boolean = false, val model: String = "", val apiKey: String = "", val co…
 - L16 data class ChatMessage(val fromUser: Boolean, val text: String)
 - L18 data class Roleplay( val name: String, val role: String = "", val system: String = "", val docs: String = "", val memory: String = "", val ragOn: Bool…
 - L28 class AiContext( val system: String, val memory: String, val rag: List<String>, val messages: List<ChatMessage>, val tokens: Int, val budget: Int, val…
 - L38 object AiCore
-  - L39 fun defaultProviders(): List<Provider>
-  - L47 fun nameTaken(names: List<String>, name: String): Boolean
-  - L50 fun tokens(text: String): Int
-  - L56 fun remember(memory: String, message: String): String
-  - L70 private fun words(s: String): Set<String>
-  - L74 fun search(docs: String, query: String): List<String>
-  - L87 fun build(r: Roleplay, p: Provider, draft: String = ""): AiContext
-  - L106 fun simulate(r: Roleplay, p: Provider): String
-  - L114 fun send(r: Roleplay, p: Provider, text: String): Roleplay
+  - L42 enum class Api
+  - L44 fun api(p: Provider): Api
+  - L52 fun needsKey(p: Provider): Boolean
+  - L54 private fun base(p: Provider)
+  - L56 fun chatUrl(p: Provider): String
+  - L63 fun modelsUrl(p: Provider): String
+  - L71 fun isLocalHost(host: String): Boolean
+  - L80 fun urlProblem(url: String, hasKey: Boolean): String?
+  - L95 fun systemPrompt(c: AiContext): String
+  - L102 fun turns(messages: List<ChatMessage>): List<ChatMessage>
+  - L115 fun defaultProviders(): List<Provider>
+  - L124 fun nameTaken(names: List<String>, name: String): Boolean
+  - L127 fun tokens(text: String): Int
+  - L133 fun remember(memory: String, message: String): String
+  - L147 private fun words(s: String): Set<String>
+  - L151 fun search(docs: String, query: String): List<String>
+  - L164 fun build(r: Roleplay, p: Provider, draft: String = ""): AiContext
+  - L185 fun ask(r: Roleplay, text: String): Roleplay
 
-## app/src/main/java/com/emrobinso/overlaycalc/AiPanel.kt (287 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/AiPanel.kt (309 baris)
 - L21 class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable)
-  - L38 override fun handleBack(): Boolean
-  - L44 private fun select(i: Int)
-  - L51 private fun commit( providers: List<Provider> = data.providers, pv: String = data.provider, roleplays: List<Roleplay> = data.roleplays, rp: String = d…
-  - L59 private fun edit(p: Provider)
-  - L60 private fun edit(r: Roleplay)
-  - L62 private fun updateDraft(v: String)
-  - L68 @Composable override fun Body()
-  - L97 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
-  - L106 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
-  - L115 @Composable private fun Number(title: String, value: Int, onChange: (Int) -> Unit)
-  - L125 @Composable private fun Model()
-  - L181 @Composable private fun Roleplays()
-  - L224 @Composable private fun Bubble(m: ChatMessage)
-  - L236 @Composable private fun Chat()
-  - L268 @Composable private fun ContextView()
+  - L39 override fun handleBack(): Boolean
+  - L45 private fun select(i: Int)
+  - L52 private fun commit( providers: List<Provider> = data.providers, pv: String = data.provider, roleplays: List<Roleplay> = data.roleplays, rp: String = d…
+  - L60 private fun edit(p: Provider)
+  - L61 private fun edit(r: Roleplay)
+  - L63 private fun updateDraft(v: String)
+  - L69 @Composable override fun Body()
+  - L107 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
+  - L116 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
+  - L125 @Composable private fun Number(title: String, value: Int, onChange: (Int) -> Unit)
+  - L135 @Composable private fun Model()
+  - L203 @Composable private fun Roleplays()
+  - L246 @Composable private fun Bubble(m: ChatMessage)
+  - L258 @Composable private fun Chat()
+  - L290 @Composable private fun ContextView()
 
-## app/src/main/java/com/emrobinso/overlaycalc/AiStore.kt (74 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/AiStore.kt (77 baris)
 - L7 class AiData( val providers: List<Provider>, val provider: String, val roleplays: List<Roleplay>, val roleplay: String )
 - L15 class AiStore(ctx: Context)
   - L18 fun load(): AiData
-  - L55 fun save(d: AiData)
+  - L58 fun save(d: AiData)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Alarms.kt (276 baris)
 - L24 object Alarms
@@ -350,34 +377,34 @@ Format: L<baris> deklarasi.
   - L229 fun load(): List<ClaudeRecord>
   - L233 fun add(r: ClaudeRecord): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (441 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (435 baris)
 - L28 class ClaudePanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
-  - L103 private fun dp(v: Int): Int
-  - L105 private fun clipboard(): ClipboardManager
-  - L110 override fun handleBack(): Boolean
-  - L117 override fun endInput()
-  - L124 override fun dispose()
-  - L128 private fun stop()
-  - L133 private fun focus()
-  - L144 private fun scan()
-  - L156 private fun save(): Boolean
-  - L170 private fun updatePaste()
-  - L185 private fun round(color: Int, radius: Float): GradientDrawable
-  - L192 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L199 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
-  - L206 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L215 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
-  - L222 private fun render()
-  - L228 private fun renderMain()
-  - L273 private fun updateCountdown()
-  - L293 private fun sessionAlarm(): Alarms.Alarm?
-  - L298 private fun setSessionAlarm(at: Long, followSession: Boolean): Alarms.Alarm
-  - L305 private fun schedule(at: Long, followSession: Boolean)
-  - L312 private fun renderAlarm()
-  - L348 private fun alarmProblem(): String
-  - L368 private fun updateAlarm(s: ClaudeSession?, left: Long)
-  - L381 private companion object
-  - L387 private fun renderHistory()
+  - L102 private fun dp(v: Int): Int
+  - L104 private fun clipboard(): ClipboardManager
+  - L109 override fun handleBack(): Boolean
+  - L116 override fun endInput()
+  - L123 override fun dispose()
+  - L127 private fun stop()
+  - L132 private fun focus()
+  - L143 private fun scan()
+  - L155 private fun save(): Boolean
+  - L169 private fun updatePaste()
+  - L184 private fun round(color: Int, radius: Float): GradientDrawable
+  - L191 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L198 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
+  - L205 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L214 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L221 private fun render()
+  - L227 private fun renderMain()
+  - L272 private fun updateCountdown()
+  - L292 private fun sessionAlarm(): Alarms.Alarm?
+  - L297 private fun setSessionAlarm(at: Long, followSession: Boolean): Alarms.Alarm
+  - L304 private fun schedule(at: Long, followSession: Boolean)
+  - L311 private fun renderAlarm()
+  - L342 private fun alarmProblem(): String
+  - L362 private fun updateAlarm(s: ClaudeSession?, left: Long)
+  - L375 private companion object
+  - L381 private fun renderHistory()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (1183 baris)
 - L38 class ClipPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val dirName: String = ""…
@@ -477,7 +504,7 @@ Format: L<baris> deklarasi.
   - L450 private fun renderChips()
   - L475 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/ComposeHost.kt (271 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/ComposeHost.kt (273 baris)
 - L46 private class HostOwner : LifecycleOwner, SavedStateRegistryOwner
   - L57 fun destroy()
 - L63 abstract class ComposePanel( protected val ctx: Context, protected val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
@@ -487,12 +514,12 @@ Format: L<baris> deklarasi.
   - L105 override fun dispose()
   - L111 private fun beginInput(e: EditText)
   - L125 @Composable protected fun Field( value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), lines: Int = 1…
-  - L181 @Composable protected fun ActionField( value: String, hint: String, onChange: (String) -> Unit, lines: Int = 1, ref: ((EditText) -> Unit)? = null, onE…
-  - L207 private fun paste(e: EditText, onEmpty: () -> Unit, tries: Int = 10)
-  - L230 @Composable protected fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit)
-  - L244 @Composable protected fun Note(text: String)
-  - L249 @Composable protected fun Head(text: String)
-  - L254 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
+  - L183 @Composable protected fun ActionField( value: String, hint: String, onChange: (String) -> Unit, lines: Int = 1, ref: ((EditText) -> Unit)? = null, onE…
+  - L209 private fun paste(e: EditText, onEmpty: () -> Unit, tries: Int = 10)
+  - L232 @Composable protected fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit)
+  - L246 @Composable protected fun Note(text: String)
+  - L251 @Composable protected fun Head(text: String)
+  - L256 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
@@ -717,44 +744,52 @@ Format: L<baris> deklarasi.
   - L66 override fun onResume()
 - L73 @Composable fun App(tick: Int)
 
-## app/src/main/java/com/emrobinso/overlaycalc/MindMap.kt (360 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/MindMap.kt (351 baris)
 - L17 class MindMap private constructor(private val doc: Document, val root: Element)
   - L19 fun children(n: Element): List<Element>
   - L21 fun text(n: Element): String
-  - L27 fun setText(n: Element, value: String)
-  - L33 fun isFolded(n: Element): Boolean
-  - L35 fun toggleFold(n: Element)
-  - L41 fun branches(): List<Pair<Element, Int>>
-  - L53 fun addChild(parent: Element, value: String): Element
-  - L67 fun remove(n: Element): Boolean
-  - L73 fun toXml(): String
-  - L79 private fun write(n: Node, out: StringBuilder)
-  - L110 private fun escape(s: String, out: StringBuilder, attribute: Boolean)
-  - L124 companion object
-    - L132 fun parse(source: String): MindMap
-    - L158 fun blank(title: String): MindMap
-    - L164 private fun depthOk(n: Element, depth: Int): Boolean
-    - L167 private fun elements(n: Element, tag: String): List<Element>
-- L180 class MindBox( val node: Element, val lines: List<String>, val x: Float, val y: Float, val w: Float, val h: Float, val side: Int, val parent: MindBox?…
-- L195 class MindMetrics( val lineHeight: Float, val padX: Float, val padY: Float, val gapX: Float, val gapY: Float, val maxTextWidth: Float )
-- L205 object MindLayout
-  - L208 fun wrap(text: String, max: Float, measure: (String) -> Float): List<String>
-  - L234 private class Item( val node: Element, val lines: List<String>, val w: Float, val h: Float, val kids: List<Item>, val total: Float, val hasChildren: B…
-  - L245 fun layout(map: MindMap, m: MindMetrics, measure: (String) -> Float): List<MindBox>
-  - L283 private fun stack(items: List<Item>, gap: Float): Float
-- L288 class MindStore(private val dir: File)
-  - L289 private fun file(name: String)
-  - L292 fun list(): List<String>
-  - L298 fun exists(name: String): Boolean
-  - L300 fun read(name: String): String
-  - L302 fun write(name: String, xml: String)
-  - L310 fun create(wanted: String, xml: String): String
-  - L316 fun rename(old: String, wanted: String): String
-  - L323 fun delete(name: String)
-  - L327 private fun freeName(wanted: String): String
-  - L335 companion object
-    - L336 fun cleanName(raw: String): String
-- L347 object MindTemplates
+  - L28 fun copyText(n: Element, withChildren: Boolean): String
+  - L33 fun setText(n: Element, value: String)
+  - L39 fun isFolded(n: Element): Boolean
+  - L41 fun toggleFold(n: Element)
+  - L47 fun branches(): List<Pair<Element, Int>>
+  - L59 fun addChild(parent: Element, value: String): Element
+  - L73 fun remove(n: Element): Boolean
+  - L79 fun toXml(): String
+  - L85 private fun write(n: Node, out: StringBuilder)
+  - L116 private fun escape(s: String, out: StringBuilder, attribute: Boolean)
+  - L130 companion object
+    - L138 fun parse(source: String): MindMap
+    - L164 fun blank(title: String): MindMap
+    - L170 private fun depthOk(n: Element, depth: Int): Boolean
+    - L173 private fun elements(n: Element, tag: String): List<Element>
+- L186 class MindBox( val node: Element, val lines: List<String>, val x: Float, val y: Float, val w: Float, val h: Float, val side: Int, val parent: MindBox?…
+- L201 class MindMetrics( val lineHeight: Float, val padX: Float, val padY: Float, val gapX: Float, val gapY: Float, val maxTextWidth: Float )
+- L211 object MindLayout
+  - L214 fun wrap(text: String, max: Float, measure: (String) -> Float): List<String>
+  - L240 private class Item( val node: Element, val lines: List<String>, val w: Float, val h: Float, val kids: List<Item>, val total: Float, val hasChildren: B…
+  - L251 fun layout(map: MindMap, m: MindMetrics, measure: (String) -> Float): List<MindBox>
+  - L289 private fun stack(items: List<Item>, gap: Float): Float
+- L294 class MindStore(private val dir: File)
+  - L295 private fun file(name: String)
+  - L298 fun list(): List<String>
+  - L304 fun exists(name: String): Boolean
+  - L306 fun read(name: String): String
+  - L308 fun write(name: String, xml: String)
+  - L316 fun create(wanted: String, xml: String): String
+  - L322 fun rename(old: String, wanted: String): String
+  - L329 fun delete(name: String)
+  - L333 private fun freeName(wanted: String): String
+  - L341 companion object
+    - L342 fun cleanName(raw: String): String
+
+## app/src/main/java/com/emrobinso/overlaycalc/MindTemplates.kt (76 baris)
+- L4 class MindTemplate(val id: String, val category: String, val title: String, val text: String, val video: Boolean = false)
+- L6 object MindTemplates
+  - L16 private fun mind(id: String, category: String, title: String, task: String)
+  - L19 private fun video(id: String, title: String, prompt: String)
+  - L68 fun byId(id: String): MindTemplate?
+  - L71 fun toggleFavorite(current: List<String>, id: String): List<String>
 
 ## app/src/main/java/com/emrobinso/overlaycalc/MindmapCanvas.kt (176 baris)
 - L25 class MindCanvas( ctx: Context, private val p: Palette, private val onSelect: (Element?) -> Unit, private val onFold: (Element) -> Unit )
@@ -770,49 +805,54 @@ Format: L<baris> deklarasi.
   - L145 private fun box(c: android.graphics.Canvas, b: MindBox, isSelected: Boolean)
   - L172 private companion object
 
-## app/src/main/java/com/emrobinso/overlaycalc/MindmapPanel.kt (621 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/MindmapPanel.kt (677 baris)
 - L41 private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner
   - L52 fun destroy()
 - L58 class MindmapPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val minimize: () -> U…
   - L65 private companion object
-  - L131 fun installOwners(windowRoot: View)
-  - L136 private fun dp(v: Int): Int
-  - L140 override fun handleBack(): Boolean
-  - L150 override fun endInput()
-  - L161 override fun dispose()
-  - L173 private fun beginInput(target: EditText)
-  - L190 private fun setActive(v: String)
-  - L195 private fun load(target: String): Boolean
-  - L210 private fun open(target: String)
-  - L215 private fun changed()
-  - L225 private fun select(node: Element?)
-  - L231 private fun fold(node: Element)
-  - L241 private fun round(color: Int, radius: Float): GradientDrawable
-  - L248 private fun label(t: String, size: Float, color: Int): TextView
-  - L256 private fun chip(t: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L267 private fun chipLp(weight: Float = 0f): LinearLayout.LayoutParams
-  - L274 private fun flash(msg: String)
-  - L279 private fun closeBar()
-  - L286 private fun askText(hint: String, initial: String, submit: (String) -> Unit)
-  - L311 private fun confirm(question: String, submit: () -> Unit)
-  - L327 private fun field(hint: String): EditText
-  - L344 private fun switchTab(target: Int)
-  - L353 private fun render()
-  - L366 private fun scrollBody(): LinearLayout
-  - L375 private fun LinearLayout.addRow(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
-  - L383 private fun renderMap()
-  - L413 private fun addNode()
-  - L424 private fun editNode()
-  - L435 private fun deleteNode()
-  - L449 private fun newMap()
-  - L459 private fun transfer(export: String?)
-  - L473 private fun renderGallery()
-  - L505 private fun renameMap(old: String)
-  - L517 private fun deleteMap(target: String)
-  - L532 private fun clipboard(): ClipboardManager
-  - L535 private fun renderPaste()
-  - L587 private fun pasteInto(target: EditText)
-  - L607 private fun showDraft(message: TextView)
+  - L133 fun installOwners(windowRoot: View)
+  - L138 private fun dp(v: Int): Int
+  - L142 override fun handleBack(): Boolean
+  - L152 override fun endInput()
+  - L163 override fun dispose()
+  - L175 private fun beginInput(target: EditText)
+  - L192 private fun setActive(v: String)
+  - L197 private fun load(target: String): Boolean
+  - L212 private fun open(target: String)
+  - L217 private fun changed()
+  - L227 private fun select(node: Element?)
+  - L233 private fun fold(node: Element)
+  - L243 private fun round(color: Int, radius: Float): GradientDrawable
+  - L250 private fun label(t: String, size: Float, color: Int): TextView
+  - L258 private fun chip(t: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L269 private fun chipLp(weight: Float = 0f): LinearLayout.LayoutParams
+  - L276 private fun flash(msg: String)
+  - L281 private fun closeBar()
+  - L288 private fun askText(hint: String, initial: String, submit: (String) -> Unit)
+  - L313 private fun confirm(question: String, submit: () -> Unit)
+  - L329 private fun field(hint: String): EditText
+  - L346 private fun switchTab(target: Int)
+  - L355 private fun render()
+  - L368 private fun scrollBody(): LinearLayout
+  - L377 private fun LinearLayout.addRow(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L385 private fun renderMap()
+  - L417 private fun addNode()
+  - L428 private fun editNode()
+  - L439 private fun copyNode(withChildren: Boolean)
+  - L446 private fun copy(text: String, done: String)
+  - L455 private fun deleteNode()
+  - L469 private fun newMap()
+  - L479 private fun transfer(export: String?)
+  - L493 private fun renderGallery()
+  - L525 private fun renameMap(old: String)
+  - L537 private fun deleteMap(target: String)
+  - L552 private fun clipboard(): ClipboardManager
+  - L555 private fun renderPaste()
+  - L582 private fun favorites(): List<String>
+  - L585 private fun toggleFavorite(id: String)
+  - L593 private fun renderTemplates(box: LinearLayout)
+  - L643 private fun pasteInto(target: EditText)
+  - L663 private fun showDraft(message: TextView)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/MindmapTransferActivity.kt (95 baris)
 - L14 class MindmapTransferActivity : Activity()
@@ -1381,6 +1421,16 @@ Format: L<baris> deklarasi.
   - L142 private fun lp(): LinearLayout.LayoutParams
   - L148 private fun renderStreams()
   - L160 private fun build(): View
+
+## app/src/test/java/com/emrobinso/overlaycalc/AiAndTemplateTest.kt (58 baris)
+- L9 class AiAndTemplateTest
+  - L11 private fun provider(name: String)
+  - L14 fun alamatChatPerPenyedia()
+  - L21 fun keyTidakDikirimLewatHttpPublik()
+  - L31 fun riwayatDiawaliPenggunaDanBergantian()
+  - L39 fun salinNodeDanAnakSatuTingkat()
+  - L46 fun favoritMaksimalLima()
+  - L54 fun idTemplateUnik()
 
 ## app/src/test/java/com/emrobinso/overlaycalc/ChatStoreTest.kt (134 baris)
 - L13 class ChatStoreTest
