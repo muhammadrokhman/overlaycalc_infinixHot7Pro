@@ -22,7 +22,7 @@ class AiStore(ctx: Context) {
             val o = JSONObject(raw)
             val ps = o.getJSONArray("providers")
             val rs = o.getJSONArray("roleplays")
-            AiData(
+            val saved = AiData(
                 (0 until ps.length()).map { i ->
                     val p = ps.getJSONObject(i)
                     Provider(
@@ -45,6 +45,9 @@ class AiStore(ctx: Context) {
                 },
                 o.getString("roleplay")
             )
+            // penyedia bawaan yang baru (mis. freellmapi) ditambahkan ke data dari versi lama
+            val missing = AiCore.defaultProviders().filter { d -> saved.providers.none { AiCore.nameTaken(listOf(it.name), d.name) } }
+            AiData(saved.providers + missing, saved.provider, saved.roleplays, saved.roleplay)
         } catch (e: Exception) {
             // simpan salinan data yang gagal dibaca supaya tidak hilang saat ditimpa
             sp.edit().putString("data_rusak", raw).apply()

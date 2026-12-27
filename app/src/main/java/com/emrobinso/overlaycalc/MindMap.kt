@@ -24,6 +24,12 @@ class MindMap private constructor(private val doc: Document, val root: Element) 
         return (rich.textContent ?: "").trim().replace(Regex("\\s+"), " ")
     }
 
+    /** Teks node untuk disalin; [withChildren] menambahkan anak langsung (satu tingkat) sebagai daftar. */
+    fun copyText(n: Element, withChildren: Boolean): String {
+        if (!withChildren) return text(n)
+        return (listOf(text(n)) + children(n).map { "- " + text(it) }).joinToString("\n")
+    }
+
     fun setText(n: Element, value: String) {
         // isi richcontent digantikan teks biasa; catatan (TYPE="NOTE") tetap ada
         elements(n, "richcontent").filter { it.getAttribute("TYPE") == "NODE" }.forEach { n.removeChild(it) }
@@ -342,19 +348,4 @@ class MindStore(private val dir: File) {
                 .trim()
                 .ifEmpty { "Mindmap" }
     }
-}
-
-object MindTemplates {
-    private const val RULES =
-        "Jawab hanya XML FreeMind (.mm) valid, tanpa penjelasan.\n" +
-            "Awali <map version=\"1.0.1\">, satu node akar, gunakan <node TEXT=\"...\">.\n" +
-            "Cabang utama diberi POSITION=\"right\" atau \"left\" secara seimbang. Maksimal 3 tingkat."
-
-    val all: List<Pair<String, String>> = listOf(
-        "Standar" to "Buat mindmap tentang [TOPIK].\n$RULES",
-        "Ide Kreatif" to "Brainstorming tentang [TOPIK]: 5 cabang utama dengan sudut pandang berbeda, " +
-            "masing-masing 3 ide yang tidak biasa.\n$RULES",
-        "Rencana Aksi" to "Susun rencana aksi untuk [TOPIK] dengan cabang utama: Tujuan, Langkah, " +
-            "Sumber Daya, Risiko, Jadwal.\n$RULES"
-    )
 }

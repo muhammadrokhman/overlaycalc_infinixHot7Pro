@@ -50,7 +50,6 @@ class ClaudePanel(
     private val barText = TextView(ctx)
     private val countdown = TextView(ctx)
     private val endBtn = TextView(ctx)
-    private val plusBtn = TextView(ctx)
     private val cancelBtn = TextView(ctx)
     private val alarmInfo = TextView(ctx)
     private val pasteBtn = TextView(ctx)
@@ -311,12 +310,11 @@ class ClaudePanel(
     /** Sama seperti tab Jam: dipasang dari jam HP, tidak bergantung pada "waktu" di JSON. */
     private fun renderAlarm() {
         val row = LinearLayout(ctx)
-        chip(plusBtn, "⏰ +5 jam", true) { schedule(System.currentTimeMillis() + ClaudeData.SESSION_MS, false) }
         chip(endBtn, "⏰ Akhir sesi", false) {
             val s = ClaudeData.sessions(records).lastOrNull()
             if (s != null && s.end > System.currentTimeMillis()) schedule(s.end, true)
         }
-        for (b in listOf(plusBtn, endBtn)) {
+        for (b in listOf(endBtn)) {
             (b.parent as? ViewGroup)?.removeView(b)
             val lp = LinearLayout.LayoutParams(0, dp(32), 1f)
             lp.setMargins(dp(2), 0, dp(2), 0)
@@ -329,10 +327,6 @@ class ClaudePanel(
         add(chip(cancelBtn, "Batalkan alarm", false) {
             sessionAlarm()?.let { Alarms.remove(ctx, it.id) }
             alarmNote = ""
-            render()
-        }, dp(30))
-        add(chip(TextView(ctx), "⏱ Tes alarm 10 detik", false) {
-            alarmNote = Alarms.testRing(ctx) ?: alarmProblem().ifEmpty { "Tes alarm berbunyi dalam 10 detik." }
             render()
         }, dp(30))
 

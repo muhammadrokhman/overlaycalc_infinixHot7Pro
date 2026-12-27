@@ -129,6 +129,7 @@ abstract class ComposePanel(
         modifier: Modifier = Modifier.fillMaxWidth(),
         lines: Int = 1,
         number: Boolean = false,
+        secret: Boolean = false,
         ref: ((EditText) -> Unit)? = null
     ) {
         val change by rememberUpdatedState(onChange)
@@ -144,6 +145,7 @@ abstract class ComposePanel(
                     setPadding(pad, pad, pad, pad)
                     inputType = when {
                         number -> InputType.TYPE_CLASS_NUMBER
+                        secret -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                         lines > 1 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                         else -> InputType.TYPE_CLASS_TEXT
                     }

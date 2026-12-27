@@ -64,6 +64,8 @@ class MindmapPanel(
 
     private companion object {
         const val K_ACTIVE = "mindmap_active"
+        const val K_FAV = "mindmap_template_fav"
+        const val K_CATEGORY = "mindmap_template_category"
         const val TAB_MAP = 0
         const val TAB_GALLERY = 1
         const val TAB_PASTE = 2
@@ -402,6 +404,8 @@ class MindmapPanel(
         val row = LinearLayout(ctx)
         row.addView(chip("+ Anak", true) { addNode() }, chipLp())
         row.addView(chip("✎ Ubah", false) { editNode() }, chipLp())
+        row.addView(chip("⧉ Salin", false) { copyNode(false) }, chipLp())
+        row.addView(chip("⧉ Salin +anak", false) { copyNode(true) }, chipLp())
         row.addView(chip("🗑", false) { deleteNode() }, chipLp())
         row.addView(chip("Lipat/Buka", false) { selected?.let { fold(it) } ?: flash("Ketuk node dulu") }, chipLp())
         row.addView(chip(" − ", false) { canvas.zoom(0.8f) }, chipLp())
@@ -429,6 +433,22 @@ class MindmapPanel(
                 m.setText(node, it)
                 changed()
             }
+        }
+    }
+
+    private fun copyNode(withChildren: Boolean) {
+        val m = map ?: return
+        val node = selected ?: return flash("Ketuk node dulu")
+        val count = m.children(node).size
+        copy(m.copyText(node, withChildren), if (withChildren) "Node + $count anak disalin ✓" else "Teks node disalin ✓")
+    }
+
+    private fun copy(text: String, done: String) {
+        try {
+            clipboard().setPrimaryClip(ClipData.newPlainText("mindmap", text))
+            flash(done)
+        } catch (e: Exception) {
+            flash("Gagal menyalin")
         }
     }
 
@@ -534,31 +554,7 @@ class MindmapPanel(
 
     private fun renderPaste() {
         val box = scrollBody()
-        for ((title, text) in MindTemplates.all) {
-            val row = LinearLayout(ctx)
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.background = round(p.digitBg, dp(8).toFloat())
-            row.setPadding(dp(8), dp(4), dp(4), dp(4))
-            val col = LinearLayout(ctx)
-            col.orientation = LinearLayout.VERTICAL
-            val head = label(title, 13f, p.digitFg)
-            head.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            col.addView(head)
-            val preview = label(text.substringBefore('\n'), 11f, p.displaySub)
-            preview.maxLines = 2
-            preview.ellipsize = TextUtils.TruncateAt.END
-            col.addView(preview)
-            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(chip("📋", true) {
-                try {
-                    clipboard().setPrimaryClip(ClipData.newPlainText("template mindmap", text))
-                    flash("Template $title disalin ✓ — ganti [TOPIK]")
-                } catch (e: Exception) {
-                    flash("Gagal menyalin")
-                }
-            }, chipLp())
-            box.addRow(row)
-        }
+        renderTemplates(box)
 
         val et = field("Tempel hasil AI (.mm) di sini")
         et.setText(draft)
@@ -581,6 +577,66 @@ class MindmapPanel(
         box.addRow(tools)
         box.addRow(chip("Tampilkan", true) { showDraft(message) }, dp(36))
         box.addRow(message)
+    }
+
+    private fun favorites(): List<String> =
+        (Prefs.sp(ctx).getString(K_FAV, "") ?: "").split(',').filter { MindTemplates.byId(it) != null }
+
+    private fun toggleFavorite(id: String) {
+        val old = favorites()
+        val new = MindTemplates.toggleFavorite(old, id)
+        if (new == old) return flash("Favorit maksimal ${MindTemplates.MAX_FAVORITES}. Lepas salah satu dulu")
+        Prefs.sp(ctx).edit().putString(K_FAV, new.joinToString(",")).apply()
+        render()
+    }
+
+    private fun renderTemplates(box: LinearLayout) {
+        val fav = favorites()
+        val category = Prefs.sp(ctx).getString(K_CATEGORY, null)
+            ?.takeIf { it == MindTemplates.FAVORITES || it in MindTemplates.categories }
+            ?: MindTemplates.categories.first()
+        val chips = LinearLayout(ctx)
+        for (c in listOf(MindTemplates.FAVORITES) + MindTemplates.categories) {
+            val t = if (c == MindTemplates.FAVORITES) "★ $c (${fav.size}/${MindTemplates.MAX_FAVORITES})" else c
+            chips.addView(chip(t, c == category) {
+                Prefs.sp(ctx).edit().putString(K_CATEGORY, c).apply()
+                render()
+            }, chipLp())
+        }
+        box.addView(ChipBar.fromRow(ctx, chips))
+
+        val list = if (category == MindTemplates.FAVORITES) {
+            fav.mapNotNull { MindTemplates.byId(it) }
+        } else {
+            MindTemplates.all.filter { it.category == category }
+        }
+        if (list.isEmpty()) {
+            val tv = label("Belum ada favorit. Ketuk ☆ pada template.", 12f, p.displaySub)
+            tv.gravity = Gravity.CENTER
+            box.addRow(tv)
+        }
+        for (t in list) {
+            val row = LinearLayout(ctx)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.background = round(p.digitBg, dp(8).toFloat())
+            row.setPadding(dp(8), dp(4), dp(4), dp(4))
+            val col = LinearLayout(ctx)
+            col.orientation = LinearLayout.VERTICAL
+            val head = label(t.title, 13f, p.digitFg)
+            head.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            col.addView(head)
+            val preview = label(t.text.substringBefore('\n'), 11f, p.displaySub)
+            preview.maxLines = 2
+            preview.ellipsize = TextUtils.TruncateAt.END
+            col.addView(preview)
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(chip(if (t.id in fav) "★" else "☆", false) { toggleFavorite(t.id) }, chipLp())
+            row.addView(chip("📋", true) {
+                val hint = if (t.video) "tempel ke wan2-2-fp8da-aoti-preview" else "ganti [TOPIK]"
+                copy(t.text, "${t.title} disalin ✓ — $hint")
+            }, chipLp())
+            box.addRow(row)
+        }
     }
 
     /** Android 10+ hanya mengizinkan baca clipboard saat jendela punya fokus. */

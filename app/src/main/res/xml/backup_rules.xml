@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API key tab AI tidak ikut dicadangkan -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="ai_tab.xml" />
+</full-backup-content>

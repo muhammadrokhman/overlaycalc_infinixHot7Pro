@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Tab AI: Model, Roleplay, Chat, Context. Balasan model disimulasikan. */
+/** Tab AI: Model, Roleplay, Chat, Context. Balasan diambil langsung dari API penyedia. */
 class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable) {
 
     private val store = AiStore(ctx)
@@ -26,6 +26,7 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
     private var tab by mutableStateOf(sp.getInt("ai_tab", 0).coerceIn(0, 3))
     private var message by mutableStateOf("")
     private var confirm by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    private var models by mutableStateOf(emptyList<String>())
     private var providerOpen by mutableStateOf(false)
     private var newName by mutableStateOf("")
     private var newUrl by mutableStateOf("")
@@ -66,6 +67,15 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
 
     @Composable
     override fun Body() {
+        // balasan datang dari thread lain (bisa saat tab ini sempat ditutup)
+        LaunchedEffect(AiClient.version) {
+            data = store.load()
+            if (AiClient.error.isNotEmpty()) message = AiClient.error
+            AiClient.failedDraft?.let {
+                if (draft.isBlank()) updateDraft(it)
+                AiClient.failedDraft = null
+            }
+        }
         val names = listOf("Model" to "🧩", "Roleplay" to "🎭", "Chat" to "💬", "Context" to "📄")
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
@@ -130,6 +140,7 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
             Chip(x.name, x.name == pv.name) {
                 endInput()
                 providerOpen = false
+                models = emptyList()
                 message = ""
                 commit(pv = x.name)
             }
@@ -140,20 +151,31 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
             }
         }
         key(pv.name) {
-            Note(pv.baseUrl)
+            Note("Base URL")
+            Field(pv.baseUrl, "Base URL", { edit(provider.copy(baseUrl = it)) })
+            Note("Model")
             Field(pv.model, "ID model", { edit(provider.copy(model = it)) })
-            Field(pv.apiKey, "API key (contoh saja, jangan kunci asli)", { edit(provider.copy(apiKey = it)) })
+            Note("API key (disimpan di HP ini)")
+            Field(pv.apiKey, "API key", { edit(provider.copy(apiKey = it.trim())) }, secret = true)
             Number("Context window", pv.contextWindow) { edit(provider.copy(contextWindow = it)) }
             Number("Maks. token jawaban", pv.maxTokens) { edit(provider.copy(maxTokens = it)) }
             Number("Jumlah pesan terakhir dikirim", pv.lastN) { edit(provider.copy(lastN = it)) }
         }
-        Chip("Hubungkan", true) {
-            message = when {
-                pv.model.isBlank() -> "Isi ID model"
-                pv.apiKey.isBlank() && !pv.name.startsWith("Ollama") -> "Isi API key contoh"
-                pv.contextWindow <= pv.maxTokens -> "Context window harus lebih besar dari maks. token"
-                else -> "Terhubung ke ${pv.name} (simulasi, tidak ada data dikirim)"
+        Chip("Hubungkan", true, !AiClient.connecting) {
+            endInput()
+            models = emptyList()
+            message = "Menghubungi ${pv.name}…"
+            AiClient.models(provider) { found, result ->
+                if (provider.name == pv.name) {
+                    models = found
+                    message = result
+                    data = store.load()
+                }
             }
+        }
+        if (models.isNotEmpty()) {
+            Note("Ketuk untuk memilih model")
+            models.take(60).forEach { m -> Chip(m, m == pv.model) { edit(provider.copy(model = m)) } }
         }
         Head("Tambah penyedia custom")
         Field(newName, "Nama", { newName = it })
@@ -243,19 +265,19 @@ class AiPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposeP
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 r.messages.forEach { Bubble(it) }
             }
+            if (AiClient.busy == r.name) Note("Menunggu balasan…")
             Field(draft, "Tulis pesan…", { updateDraft(it) })
             Chips {
-                Chip("Kirim", true, draft.isNotBlank()) {
-                    edit(AiCore.send(roleplay, provider, draft))
-                    updateDraft("")
+                Chip("Kirim", true, draft.isNotBlank() && AiClient.busy == null) {
+                    endInput()
+                    message = AiClient.send(store, data, provider, roleplay, draft) ?: run {
+                        updateDraft("")
+                        ""
+                    }
+                    data = store.load()
                 }
-                Chip("Isi pesan contoh") {
-                    var x = roleplay
-                    listOf("Halo, nama saya Budi.", "ingat: saya suka kopi tanpa gula", "Apa saran minuman pagi ini?")
-                        .forEach { x = AiCore.send(x, provider, it) }
-                    edit(x)
-                }
-                Chip("Hapus chat", enabled = r.messages.isNotEmpty()) {
+                if (AiClient.busy != null) Chip("Batal") { AiClient.cancel() }
+                Chip("Hapus chat", enabled = r.messages.isNotEmpty() && AiClient.busy != r.name) {
                     confirm = "Hapus chat \"${r.name}\"?" to { edit(roleplay.copy(messages = emptyList())) }
                 }
             }

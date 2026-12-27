@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -51,6 +52,12 @@ class AboutPanel(
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
         col.gravity = Gravity.CENTER
+
+        val size = (72 * ctx.resources.displayMetrics.density).toInt()
+        val logo = ImageView(ctx)
+        logo.setImageDrawable(ctx.applicationInfo.loadIcon(ctx.packageManager))
+        logo.contentDescription = "Logo aplikasi"
+        col.addView(logo, LinearLayout.LayoutParams(size, size))
 
         val name = text(ctx.applicationInfo.loadLabel(ctx.packageManager).toString(), 20f, p.display)
         name.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
