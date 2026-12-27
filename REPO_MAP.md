@@ -1,6 +1,15 @@
 # Peta repo (otomatis, jangan diedit)
 Format: L<baris> deklarasi.
 
+## app/src/main/java/com/emrobinso/overlaycalc/AboutPanel.kt (80 baris)
+- L17 class AboutPanel( private val ctx: Context, private val p: Palette, private val onOpened: () -> Unit ) : Panel
+  - L22 companion object
+  - L30 override fun handleBack(): Boolean
+  - L31 override fun endInput()
+  - L32 override fun dispose()
+  - L34 private fun text(t: String, size: Float, color: Int): TextView
+  - L45 private fun build(): View
+
 ## app/src/main/java/com/emrobinso/overlaycalc/AiCore.kt (120 baris)
 - L5 data class Provider( val name: String, val baseUrl: String = "", val builtIn: Boolean = false, val model: String = "", val apiKey: String = "", val co…
 - L16 data class ChatMessage(val fromUser: Boolean, val text: String)
@@ -341,33 +350,34 @@ Format: L<baris> deklarasi.
   - L229 fun load(): List<ClaudeRecord>
   - L233 fun add(r: ClaudeRecord): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (421 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/ClaudePanel.kt (441 baris)
 - L28 class ClaudePanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
-  - L100 private fun dp(v: Int): Int
-  - L102 private fun clipboard(): ClipboardManager
-  - L107 override fun handleBack(): Boolean
-  - L114 override fun endInput()
-  - L121 override fun dispose()
-  - L125 private fun stop()
-  - L130 private fun focus()
-  - L141 private fun scan()
-  - L153 private fun save(): Boolean
-  - L167 private fun updatePaste()
-  - L182 private fun round(color: Int, radius: Float): GradientDrawable
-  - L189 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
-  - L196 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
-  - L203 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
-  - L212 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
-  - L219 private fun render()
-  - L225 private fun renderMain()
-  - L278 private fun updateCountdown()
-  - L298 private fun sessionAlarm(): Alarms.Alarm?
-  - L303 private fun setSessionAlarm(at: Long): Alarms.Alarm
-  - L310 private fun toggleAlarm()
-  - L325 private fun alarmProblem(): String
-  - L345 private fun updateAlarm(s: ClaudeSession?, left: Long)
-  - L362 private companion object
-  - L367 private fun renderHistory()
+  - L103 private fun dp(v: Int): Int
+  - L105 private fun clipboard(): ClipboardManager
+  - L110 override fun handleBack(): Boolean
+  - L117 override fun endInput()
+  - L124 override fun dispose()
+  - L128 private fun stop()
+  - L133 private fun focus()
+  - L144 private fun scan()
+  - L156 private fun save(): Boolean
+  - L170 private fun updatePaste()
+  - L185 private fun round(color: Int, radius: Float): GradientDrawable
+  - L192 private fun text(t: String, size: Float, color: Int, bold: Boolean = false): TextView
+  - L199 private fun style(tv: TextView, size: Float, color: Int, bold: Boolean = false)
+  - L206 private fun chip(tv: TextView, label: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L215 private fun add(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L222 private fun render()
+  - L228 private fun renderMain()
+  - L273 private fun updateCountdown()
+  - L293 private fun sessionAlarm(): Alarms.Alarm?
+  - L298 private fun setSessionAlarm(at: Long, followSession: Boolean): Alarms.Alarm
+  - L305 private fun schedule(at: Long, followSession: Boolean)
+  - L312 private fun renderAlarm()
+  - L348 private fun alarmProblem(): String
+  - L368 private fun updateAlarm(s: ClaudeSession?, left: Long)
+  - L381 private companion object
+  - L387 private fun renderHistory()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/ClipPanel.kt (1183 baris)
 - L38 class ClipPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val dirName: String = ""…
@@ -467,20 +477,22 @@ Format: L<baris> deklarasi.
   - L450 private fun renderChips()
   - L475 private fun build(): View
 
-## app/src/main/java/com/emrobinso/overlaycalc/ComposeHost.kt (219 baris)
-- L44 private class HostOwner : LifecycleOwner, SavedStateRegistryOwner
-  - L55 fun destroy()
-- L61 abstract class ComposePanel( protected val ctx: Context, protected val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
-  - L87 @Composable protected abstract fun Body()
-  - L89 fun installOwners(windowRoot: View)
-  - L94 override fun endInput()
-  - L103 override fun dispose()
-  - L109 private fun beginInput(e: EditText)
-  - L123 @Composable protected fun Field( value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), lines: Int = 1…
-  - L178 @Composable protected fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit)
-  - L192 @Composable protected fun Note(text: String)
-  - L197 @Composable protected fun Head(text: String)
-  - L202 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
+## app/src/main/java/com/emrobinso/overlaycalc/ComposeHost.kt (271 baris)
+- L46 private class HostOwner : LifecycleOwner, SavedStateRegistryOwner
+  - L57 fun destroy()
+- L63 abstract class ComposePanel( protected val ctx: Context, protected val p: Palette, private val setWindowFocusable: (Boolean) -> Unit ) : Panel
+  - L89 @Composable protected abstract fun Body()
+  - L91 fun installOwners(windowRoot: View)
+  - L96 override fun endInput()
+  - L105 override fun dispose()
+  - L111 private fun beginInput(e: EditText)
+  - L125 @Composable protected fun Field( value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), lines: Int = 1…
+  - L181 @Composable protected fun ActionField( value: String, hint: String, onChange: (String) -> Unit, lines: Int = 1, ref: ((EditText) -> Unit)? = null, onE…
+  - L207 private fun paste(e: EditText, onEmpty: () -> Unit, tries: Int = 10)
+  - L230 @Composable protected fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit)
+  - L244 @Composable protected fun Note(text: String)
+  - L249 @Composable protected fun Head(text: String)
+  - L254 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
@@ -637,39 +649,41 @@ Format: L<baris> deklarasi.
   - L186 fun purge(tasks: List<Task>, now: LocalDateTime): List<Task>
   - L189 fun restore(tasks: List<Task>, id: Long, now: LocalDateTime): List<Task>
 
-## app/src/main/java/com/emrobinso/overlaycalc/KanbanPanel.kt (655 baris)
-- L46 class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable)
-  - L91 override fun handleBack(): Boolean
-  - L98 override fun dispose()
-  - L103 private fun commit(new: List<Task>)
-  - L112 private fun refresh()
-  - L116 private fun select(i: Int)
-  - L124 private fun move(id: Long, to: Status)
-  - L131 private fun change(id: Long, f: (Task) -> Task)
-  - L136 @Composable override fun Body()
-  - L174 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
-  - L183 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
-  - L193 private fun colors(t: Task): Pair<Color, Color>
-  - L200 private fun info(t: Task): String
-  - L210 @Composable private fun Card(t: Task, star: Boolean, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {})
-  - L239 private fun updateDraft(v: String)
-  - L244 private fun insert(token: String)
-  - L253 private fun addTasks()
-  - L270 @Composable private fun Todo()
-  - L312 @Composable private fun Section(title: String, list: List<Task>)
-  - L320 private fun applyZoom(z: Float)
-  - L326 @Composable private fun Board()
-  - L384 @Composable private fun Lane(status: Status, modifier: Modifier)
-  - L405 @Composable private fun BoardCard(t: Task)
-  - L435 @Composable private fun Review()
-  - L450 @Composable private fun History()
-  - L470 @Composable private fun Trash()
-  - L489 private fun copy(text: String)
-  - L495 private fun resetForm()
-  - L501 private fun saveShortcut()
-  - L519 @Composable private fun Shortcuts()
-  - L562 private fun closeEditor()
-  - L569 @Composable private fun Editor(task: Task)
+## app/src/main/java/com/emrobinso/overlaycalc/KanbanPanel.kt (677 baris)
+- L45 class KanbanPanel(ctx: Context, p: Palette, focusable: (Boolean) -> Unit) : ComposePanel(ctx, p, focusable)
+  - L90 override fun handleBack(): Boolean
+  - L97 override fun dispose()
+  - L102 private fun commit(new: List<Task>)
+  - L111 private fun refresh()
+  - L115 private fun select(i: Int)
+  - L123 private fun move(id: Long, to: Status)
+  - L130 private fun change(id: Long, f: (Task) -> Task)
+  - L135 @Composable override fun Body()
+  - L165 @Composable private fun SubTabs(names: List<Pair<String, String>>)
+  - L184 @Composable private fun Screen(content: @Composable ColumnScope.() -> Unit)
+  - L193 @Composable private fun Chips(content: @Composable RowScope.() -> Unit)
+  - L203 private fun colors(t: Task): Pair<Color, Color>
+  - L210 private fun info(t: Task): String
+  - L220 @Composable private fun Card(t: Task, star: Boolean, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {})
+  - L250 private fun copyTask(t: Task)
+  - L258 private fun updateDraft(v: String)
+  - L263 private fun insert(token: String)
+  - L272 private fun addTasks()
+  - L289 @Composable private fun Todo()
+  - L332 @Composable private fun Section(title: String, list: List<Task>)
+  - L340 private fun applyZoom(z: Float)
+  - L346 @Composable private fun Board()
+  - L404 @Composable private fun Lane(status: Status, modifier: Modifier)
+  - L425 @Composable private fun BoardCard(t: Task)
+  - L455 @Composable private fun Review()
+  - L470 @Composable private fun History()
+  - L490 @Composable private fun Trash()
+  - L510 private fun copy(text: String)
+  - L516 private fun resetForm()
+  - L522 private fun saveShortcut()
+  - L540 @Composable private fun Shortcuts()
+  - L584 private fun closeEditor()
+  - L591 @Composable private fun Editor(task: Task)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/KanbanParser.kt (150 baris)
 - L10 data class ParsedTask( val title: String, val dueDate: LocalDate?, val dueTime: LocalTime?, val important: Boolean, val label: String? )
@@ -852,52 +866,54 @@ Format: L<baris> deklarasi.
 - L8 class OverlayRoot(context: Context) : LinearLayout(context)
   - L11 override fun dispatchKeyEvent(event: KeyEvent): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (930 baris)
-- L38 class OverlayService : Service()
-  - L40 companion object
-  - L83 override fun onBind(intent: Intent?): IBinder?
-  - L85 override fun onCreate()
-  - L116 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int
-  - L125 override fun onConfigurationChanged(newConfig: Configuration)
-  - L130 override fun onDestroy()
-  - L154 private fun startAsForeground()
-  - L197 private fun dp(v: Int): Int
-  - L198 private fun screenW(): Int
-  - L199 private fun screenH(): Int
-  - L201 private fun targetW(): Int
-  - L204 private fun targetH(): Int
-  - L207 private fun clampPos()
-  - L212 private fun applySize()
-  - L226 private fun rebuild()
-  - L248 private fun minimizeToBubble()
-  - L254 private fun hideCalc()
-  - L263 private fun showCalc()
-  - L275 private fun toggleCalc()
-  - L284 private fun bubbleSize(): Int
-  - L286 private fun clampBubble(b: WindowManager.LayoutParams)
-  - L291 private fun updateBubble()
-  - L300 private fun rebuildBubble()
-  - L309 private fun closeBubble()
-  - L319 private fun cancelVibration()
-  - L326 private fun vibrateLong()
-  - L334 private fun showBubble()
-  - L461 private fun enterSecret()
-  - L466 private fun exitSecret()
-  - L471 private fun setWindowFocusable(on: Boolean)
-  - L484 private fun openPermission()
-  - L495 private fun round(color: Int, radius: Float): GradientDrawable
-  - L502 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
-  - L521 private fun buildView()
-  - L789 private fun barButton(label: String, fg: Int): TextView
-  - L801 private fun press(k: String)
-  - L827 private fun trailingNumber(): String
-  - L833 private fun digit(d: String)
-  - L843 private fun dot()
-  - L855 private fun operator(op: String)
-  - L866 private fun percent()
-  - L871 private fun negate()
-  - L885 private fun equalsKey()
-  - L911 private fun refresh()
+## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (996 baris)
+- L39 class OverlayService : Service()
+  - L41 companion object
+  - L84 override fun onBind(intent: Intent?): IBinder?
+  - L86 override fun onCreate()
+  - L117 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int
+  - L126 override fun onConfigurationChanged(newConfig: Configuration)
+  - L131 override fun onDestroy()
+  - L155 private fun startAsForeground()
+  - L198 private fun dp(v: Int): Int
+  - L199 private fun screenW(): Int
+  - L200 private fun screenH(): Int
+  - L202 private fun targetW(): Int
+  - L205 private fun targetH(): Int
+  - L208 private fun clampPos()
+  - L213 private fun applySize()
+  - L227 private fun rebuild()
+  - L249 private fun minimizeToBubble()
+  - L255 private fun hideCalc()
+  - L264 private fun showCalc()
+  - L276 private fun toggleCalc()
+  - L285 private fun bubbleSize(): Int
+  - L287 private fun clampBubble(b: WindowManager.LayoutParams)
+  - L292 private fun updateBubble()
+  - L301 private fun rebuildBubble()
+  - L310 private fun closeBubble()
+  - L320 private fun cancelVibration()
+  - L327 private fun vibrateLong()
+  - L335 private fun showBubble()
+  - L462 private fun enterSecret()
+  - L467 private fun exitSecret()
+  - L472 private fun setWindowFocusable(on: Boolean)
+  - L485 private fun openPermission()
+  - L496 private fun round(color: Int, radius: Float): GradientDrawable
+  - L503 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
+  - L522 private fun buildView()
+  - L800 private fun switchMode(to: Int)
+  - L809 private fun supportBar(p: Palette, active: Int): View
+  - L855 private fun barButton(label: String, fg: Int): TextView
+  - L867 private fun press(k: String)
+  - L893 private fun trailingNumber(): String
+  - L899 private fun digit(d: String)
+  - L909 private fun dot()
+  - L921 private fun operator(op: String)
+  - L932 private fun percent()
+  - L937 private fun negate()
+  - L951 private fun equalsKey()
+  - L977 private fun refresh()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Panel.kt (11 baris)
 - L6 interface Panel
@@ -928,7 +944,7 @@ Format: L<baris> deklarasi.
   - L148 private fun extOf(u: String): String
   - L155 fun fetch(url: String, dir: File): Result?
 
-## app/src/main/java/com/emrobinso/overlaycalc/Prefs.kt (115 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/Prefs.kt (121 baris)
 - L6 object Prefs
   - L32 fun sp(c: Context): SharedPreferences
   - L34 fun widthPct(c: Context): Int
@@ -950,14 +966,16 @@ Format: L<baris> deklarasi.
   - L84 fun setFmShowHidden(c: Context, v: Boolean)
   - L88 fun mode(c: Context): Int
   - L89 fun setMode(c: Context, v: Int)
-  - L93 fun clockFlags(c: Context): Int
-  - L94 fun clock24(c: Context): Boolean
-  - L95 fun setClock(c: Context, flags: Int, is24: Boolean)
-  - L99 fun clockOn(c: Context): Boolean
-  - L100 fun clockFps(c: Context): Int
-  - L101 fun setClockRun(c: Context, on: Boolean, fps: Int)
-  - L106 fun bkView(c: Context): Int
-  - L112 fun setBkView(c: Context, v: Int)
+  - L94 fun supportTab(c: Context): Int
+  - L95 fun setSupportTab(c: Context, v: Int)
+  - L99 fun clockFlags(c: Context): Int
+  - L100 fun clock24(c: Context): Boolean
+  - L101 fun setClock(c: Context, flags: Int, is24: Boolean)
+  - L105 fun clockOn(c: Context): Boolean
+  - L106 fun clockFps(c: Context): Int
+  - L107 fun setClockRun(c: Context, on: Boolean, fps: Int)
+  - L112 fun bkView(c: Context): Int
+  - L118 fun setBkView(c: Context, v: Int)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Resume.kt (84 baris)
 - L11 object Resume
