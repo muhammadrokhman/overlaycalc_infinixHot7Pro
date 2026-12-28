@@ -38,7 +38,7 @@ import org.w3c.dom.Element
 import java.io.File
 
 /** Compose di jendela overlay butuh pemilik lifecycle sendiri (tidak ada Activity). */
-private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
+internal class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
     override val lifecycle: Lifecycle get() = registry
@@ -406,6 +406,7 @@ class MindmapPanel(
         row.addView(chip("✎ Ubah", false) { editNode() }, chipLp())
         row.addView(chip("⧉ Salin", false) { copyNode(false) }, chipLp())
         row.addView(chip("⧉ Salin +anak", false) { copyNode(true) }, chipLp())
+        row.addView(chip("⧉ Salin semua", false) { copyAll() }, chipLp())
         row.addView(chip("🗑", false) { deleteNode() }, chipLp())
         row.addView(chip("Lipat/Buka", false) { selected?.let { fold(it) } ?: flash("Ketuk node dulu") }, chipLp())
         row.addView(chip(" − ", false) { canvas.zoom(0.8f) }, chipLp())
@@ -441,6 +442,11 @@ class MindmapPanel(
         val node = selected ?: return flash("Ketuk node dulu")
         val count = m.children(node).size
         copy(m.copyText(node, withChildren), if (withChildren) "Node + $count anak disalin ✓" else "Teks node disalin ✓")
+    }
+
+    private fun copyAll() {
+        val m = map ?: return
+        copy(m.outline(), "Seluruh mindmap disalin ✓")
     }
 
     private fun copy(text: String, done: String) {

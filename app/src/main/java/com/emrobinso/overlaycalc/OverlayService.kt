@@ -680,6 +680,11 @@ class OverlayService : Service() {
             val about = AboutPanel(this, p) { minimizeToBubble() }
             panel = about
             col.addView(about.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
+        } else if (modeNow == 10) {
+            val diagram = DiagramPanel(this, p, { on -> setWindowFocusable(on) }, { minimizeToBubble() })
+            diagram.installOwners(col)
+            panel = diagram
+            col.addView(diagram.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 7f))
         } else if (modeNow == 2) {
             DocsSeed.seedPrompt(this)
             val clip = ClipPanel(this, p, { on -> setWindowFocusable(on) })
@@ -807,10 +812,10 @@ class OverlayService : Service() {
 
     /** Navigasi bawah grup Support: tab aktif = ikon + nama, tab lain = ikon saja. */
     private fun supportBar(p: Palette, active: Int): View {
-        // urutan = nomor mode 1..9
+        // urutan = nomor mode 1..10
         val tabs = listOf(
             "🕐" to "Jam", "📋" to "Klip", "🔊" to "Volume", "🔋" to "Baterai", "🤖" to "claudeculator",
-            "🧠" to "Mindmap", "🗂" to "Kanban", "✨" to "AI", "ℹ️" to "About"
+            "🧠" to "Mindmap", "🗂" to "Kanban", "✨" to "AI", "ℹ️" to "About", "📊" to "Diagram"
         )
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL

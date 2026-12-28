@@ -30,6 +30,19 @@ class MindMap private constructor(private val doc: Document, val root: Element) 
         return (listOf(text(n)) + children(n).map { "- " + text(it) }).joinToString("\n")
     }
 
+    /** Seluruh pohon sebagai daftar menjorok; baris akar tanpa tanda. */
+    fun outline(): String {
+        val out = StringBuilder(text(root))
+        fun add(n: Element, indent: String) {
+            for (c in children(n)) {
+                out.append('\n').append(indent).append("- ").append(text(c).replace("\n", " "))
+                add(c, "$indent  ")
+            }
+        }
+        add(root, "")
+        return out.toString()
+    }
+
     fun setText(n: Element, value: String) {
         // isi richcontent digantikan teks biasa; catatan (TYPE="NOTE") tetap ada
         elements(n, "richcontent").filter { it.getAttribute("TYPE") == "NODE" }.forEach { n.removeChild(it) }
@@ -290,16 +303,16 @@ object MindLayout {
         if (items.isEmpty()) 0f else items.sumOf { it.total.toDouble() }.toFloat() + gap * (items.size - 1)
 }
 
-/** Berkas .mm di penyimpanan internal; nama mindmap = nama berkas. */
-class MindStore(private val dir: File) {
-    private fun file(name: String) = File(dir, "$name.mm")
+/** Berkas di penyimpanan internal (mindmap .mm, diagram .txt); nama = nama berkas. */
+class MindStore(private val dir: File, private val ext: String = ".mm", private val fallback: String = "Mindmap") {
+    private fun file(name: String) = File(dir, "$name$ext")
 
     /** Terbaru lebih dulu. */
     fun list(): List<String> =
         (dir.listFiles() ?: emptyArray())
-            .filter { it.isFile && it.name.endsWith(".mm") }
+            .filter { it.isFile && it.name.endsWith(ext) }
             .sortedByDescending { it.lastModified() }
-            .map { it.name.removeSuffix(".mm") }
+            .map { it.name.removeSuffix(ext) }
 
     fun exists(name: String): Boolean = name.isNotEmpty() && file(name).isFile
 
@@ -320,7 +333,7 @@ class MindStore(private val dir: File) {
     }
 
     fun rename(old: String, wanted: String): String {
-        if (cleanName(wanted) == old) return old
+        if (cleanName(wanted, fallback) == old) return old
         val name = freeName(wanted)
         check(file(old).renameTo(file(name))) { "Gagal mengganti nama" }
         return name
@@ -331,7 +344,7 @@ class MindStore(private val dir: File) {
     }
 
     private fun freeName(wanted: String): String {
-        val base = cleanName(wanted)
+        val base = cleanName(wanted, fallback)
         var name = base
         var i = 2
         while (file(name).exists()) name = "$base ($i)".also { i++ }
@@ -339,13 +352,13 @@ class MindStore(private val dir: File) {
     }
 
     companion object {
-        fun cleanName(raw: String): String =
+        fun cleanName(raw: String, fallback: String = "Mindmap"): String =
             raw.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .trimStart('.')
                 .take(50)
                 .trim()
-                .ifEmpty { "Mindmap" }
+                .ifEmpty { fallback }
     }
 }
