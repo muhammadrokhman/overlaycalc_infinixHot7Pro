@@ -521,6 +521,151 @@ Format: L<baris> deklarasi.
   - L251 @Composable protected fun Head(text: String)
   - L256 @Composable protected fun Confirm(message: String, onNo: () -> Unit, onYes: () -> Unit)
 
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramCanvas.kt (236 baris)
+- L24 class DiagramCanvas(ctx: Context, private val p: Palette, private val onTap: (String) -> Unit)
+  - L42 fun show(value: Scene?)
+  - L47 fun resetView()
+  - L51 fun zoom(factor: Float)
+  - L53 fun fit()
+  - L56 private fun place(least: Float)
+  - L69 private fun zoomAt(focus: Offset, factor: Float)
+  - L75 private fun tap(at: Offset)
+  - L83 @Composable fun Content()
+  - L120 private fun branch(color: Int, fallback: Int): Int
+  - L122 private fun outline(color: Int)
+  - L128 private fun draw(c: android.graphics.Canvas, s: Shape)
+  - L189 private fun line(c: android.graphics.Canvas, s: LineShape)
+  - L219 private fun text(c: android.graphics.Canvas, lines: List<String>, cx: Float, cy: Float, color: Int)
+  - L228 private companion object
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramData.kt (399 baris)
+- L4 class DataTree(override val kind: String, val root: Node) : Diagram
+  - L6 class Node(val label: String, val children: List<Node>)
+  - L8 override fun scene(m: DiagramMetrics, folded: Set<String>): Scene
+  - L47 companion object
+    - L51 fun parse(text: String): DataTree
+- L82 class Scalar(val text: String)
+- L85 class Json(private val s: String)
+  - L88 fun document(): Any?
+  - L95 private fun fail(why: String)
+  - L97 private fun space()
+  - L101 private fun eat(c: Char): Boolean
+  - L108 private fun value(depth: Int): Any?
+  - L155 private fun string(): String
+  - L186 private companion object
+- L192 class Yaml(source: String)
+  - L197 fun document(): Any?
+  - L210 private fun fail(why: String)
+  - L212 private fun skip()
+  - L216 private fun indent(line: String): Int
+  - L222 private fun isItem(t: String)
+  - L224 private fun block(level: Int): Any?
+  - L240 private fun sequence(level: Int): List<Any?>
+  - L267 private fun mapping(level: Int): Map<String, Any?>
+  - L294 private fun child(level: Int, inMapping: Boolean): Any?
+  - L303 private fun literal(level: Int, header: String): Scalar
+  - L312 private fun strip(t: String): String
+  - L328 private fun colon(t: String): Int
+  - L339 private fun unquote(t: String): String
+  - L348 private fun inline(t: String): Any?
+  - L371 private fun split(t: String): List<String>
+  - L396 private companion object
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramGit.kt (186 baris)
+- L4 class GitGraph(val vertical: Boolean, val branches: List<String>, val commits: List<Commit>) : Diagram
+  - L6 class Commit( val id: String, val branch: String, val parents: List<Commit>, val tag: String, val type: String, val label: String, val picked: Boolean…
+  - L20 override fun scene(m: DiagramMetrics, folded: Set<String>): Scene
+  - L91 private fun tag(m: DiagramMetrics, text: String, x: Float, y: Float)
+  - L94 companion object
+    - L99 private class Args(val words: List<String>, val named: Map<String, String>)
+    - L101 fun parse(text: String): GitGraph
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramPanel.kt (588 baris)
+- L34 class DiagramPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val minimize: () -> U…
+  - L41 private companion object
+  - L108 fun installOwners(windowRoot: View)
+  - L113 private fun dp(v: Int): Int
+  - L117 override fun handleBack(): Boolean
+  - L127 override fun endInput()
+  - L138 override fun dispose()
+  - L150 private fun beginInput(target: EditText)
+  - L167 private fun setActive(v: String)
+  - L172 private fun load(target: String): Boolean
+  - L188 private fun open(target: String)
+  - L192 private fun redraw()
+  - L197 private fun fold(key: String)
+  - L205 private fun round(color: Int, radius: Float): GradientDrawable
+  - L212 private fun label(t: String, size: Float, color: Int): TextView
+  - L220 private fun chip(t: String, accent: Boolean, onClick: () -> Unit): TextView
+  - L231 private fun chipLp(weight: Float = 0f): LinearLayout.LayoutParams
+  - L238 private fun flash(msg: String)
+  - L243 private fun closeBar()
+  - L250 private fun askText(hint: String, initial: String, submit: (String) -> Unit)
+  - L275 private fun confirm(question: String, submit: () -> Unit)
+  - L291 private fun field(hint: String): EditText
+  - L308 private fun switchTab(target: Int)
+  - L317 private fun render()
+  - L330 private fun scrollBody(): LinearLayout
+  - L339 private fun LinearLayout.addRow(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
+  - L347 private fun renderView()
+  - L380 private fun copyAll()
+  - L388 private fun editSource()
+  - L399 private fun copy(text: String, done: String)
+  - L410 private fun newDiagram()
+  - L427 private fun transfer(export: String?)
+  - L442 private fun renderGallery()
+  - L474 private fun renameDiagram(old: String)
+  - L487 private fun deleteDiagram(target: String)
+  - L502 private fun clipboard(): ClipboardManager
+  - L505 private fun renderPaste()
+  - L546 private fun pasteInto(target: EditText)
+  - L567 private fun showDraft(message: TextView, target: String)
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramScene.kt (114 baris)
+- L4 sealed class Shape
+- L7 class BoxShape( val x: Float, val y: Float, val w: Float, val h: Float, val fill: Fill, val lines: List<String> = emptyList(), val color: Int = -1, va…
+- L13 class CircleShape(val cx: Float, val cy: Float, val r: Float, val fill: Fill, val color: Int = -1) : Shape()
+- L15 class DiamondShape(val cx: Float, val cy: Float, val r: Float) : Shape()
+- L18 class LineShape(val points: List<Pt>, val arrow: Boolean = false, val color: Int = -1, val dashed: Boolean = false) : Shape()
+- L21 class TextShape(val cx: Float, val cy: Float, val lines: List<String>, val plate: Boolean = false, val color: Int = -1) : Shape()
+- L23 data class Pt(val x: Float, val y: Float)
+- L25 enum class Fill
+- L27 class Scene(val shapes: List<Shape>)
+  - L29 fun bounds(): FloatArray
+- L53 class DiagramMetrics(val unit: Float, val lineHeight: Float, val measure: (String) -> Float)
+  - L54 fun wrap(text: String, max: Float = 160 * unit): List<String>
+  - L55 fun width(lines: List<String>): Float
+- L59 interface Diagram
+  - L61 fun scene(m: DiagramMetrics, folded: Set<String> = emptySet()): Scene
+- L64 object Diagrams
+  - L68 fun clean(source: String): String
+  - L84 fun mermaidLines(source: String): List<Pair<Int, String>>
+  - L95 fun parse(source: String): Diagram
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramState.kt (419 baris)
+- L4 class StateDiagram(val horizontal: Boolean, val root: State, val edges: List<Edge>) : Diagram
+  - L6 enum class Type
+  - L8 class State(val id: String, var type: Type, var parent: State?)
+  - L15 class Edge(val from: State, val to: State, val label: String)
+  - L19 private class Placed(val x: Float, val y: Float, val w: Float, val h: Float)
+  - L24 private class Sized(val w: Float, val h: Float, val kids: List<Pair<State, Pt>>)
+  - L26 override fun scene(m: DiagramMetrics, folded: Set<String>): Scene
+  - L156 private fun related(a: State, b: State): Boolean
+  - L162 private fun route(a: Placed, b: Placed, bend: Float): List<Pt>
+  - L171 private fun at(path: List<Pt>, t: Float): Pt
+  - L180 private fun hits(path: List<Pt>, box: Placed, margin: Float): Boolean
+  - L186 private fun border(b: Placed, to: Pt): Pt
+  - L198 private fun lift(s: State, scope: State): State?
+  - L205 private fun arrange(scope: State, sizes: Map<State, Sized>, m: DiagramMetrics): Sized
+  - L282 companion object
+    - L294 private fun breaks(s: String)
+    - L296 fun parse(text: String): StateDiagram
+
+## app/src/main/java/com/emrobinso/overlaycalc/DiagramTemplates.kt (83 baris)
+- L4 class DiagramTemplate(val kind: String, val prompt: String, val sample: String)
+- L6 object DiagramTemplates
+  - L76 fun title(source: String): String?
+
 ## app/src/main/java/com/emrobinso/overlaycalc/DocsSeed.kt (68 baris)
 - L7 object DocsSeed
   - L35 fun seedPrompt(ctx: Context)
@@ -744,44 +889,45 @@ Format: L<baris> deklarasi.
   - L66 override fun onResume()
 - L73 @Composable fun App(tick: Int)
 
-## app/src/main/java/com/emrobinso/overlaycalc/MindMap.kt (351 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/MindMap.kt (364 baris)
 - L17 class MindMap private constructor(private val doc: Document, val root: Element)
   - L19 fun children(n: Element): List<Element>
   - L21 fun text(n: Element): String
   - L28 fun copyText(n: Element, withChildren: Boolean): String
-  - L33 fun setText(n: Element, value: String)
-  - L39 fun isFolded(n: Element): Boolean
-  - L41 fun toggleFold(n: Element)
-  - L47 fun branches(): List<Pair<Element, Int>>
-  - L59 fun addChild(parent: Element, value: String): Element
-  - L73 fun remove(n: Element): Boolean
-  - L79 fun toXml(): String
-  - L85 private fun write(n: Node, out: StringBuilder)
-  - L116 private fun escape(s: String, out: StringBuilder, attribute: Boolean)
-  - L130 companion object
-    - L138 fun parse(source: String): MindMap
-    - L164 fun blank(title: String): MindMap
-    - L170 private fun depthOk(n: Element, depth: Int): Boolean
-    - L173 private fun elements(n: Element, tag: String): List<Element>
-- L186 class MindBox( val node: Element, val lines: List<String>, val x: Float, val y: Float, val w: Float, val h: Float, val side: Int, val parent: MindBox?…
-- L201 class MindMetrics( val lineHeight: Float, val padX: Float, val padY: Float, val gapX: Float, val gapY: Float, val maxTextWidth: Float )
-- L211 object MindLayout
-  - L214 fun wrap(text: String, max: Float, measure: (String) -> Float): List<String>
-  - L240 private class Item( val node: Element, val lines: List<String>, val w: Float, val h: Float, val kids: List<Item>, val total: Float, val hasChildren: B…
-  - L251 fun layout(map: MindMap, m: MindMetrics, measure: (String) -> Float): List<MindBox>
-  - L289 private fun stack(items: List<Item>, gap: Float): Float
-- L294 class MindStore(private val dir: File)
-  - L295 private fun file(name: String)
-  - L298 fun list(): List<String>
-  - L304 fun exists(name: String): Boolean
-  - L306 fun read(name: String): String
-  - L308 fun write(name: String, xml: String)
-  - L316 fun create(wanted: String, xml: String): String
-  - L322 fun rename(old: String, wanted: String): String
-  - L329 fun delete(name: String)
-  - L333 private fun freeName(wanted: String): String
-  - L341 companion object
-    - L342 fun cleanName(raw: String): String
+  - L34 fun outline(): String
+  - L46 fun setText(n: Element, value: String)
+  - L52 fun isFolded(n: Element): Boolean
+  - L54 fun toggleFold(n: Element)
+  - L60 fun branches(): List<Pair<Element, Int>>
+  - L72 fun addChild(parent: Element, value: String): Element
+  - L86 fun remove(n: Element): Boolean
+  - L92 fun toXml(): String
+  - L98 private fun write(n: Node, out: StringBuilder)
+  - L129 private fun escape(s: String, out: StringBuilder, attribute: Boolean)
+  - L143 companion object
+    - L151 fun parse(source: String): MindMap
+    - L177 fun blank(title: String): MindMap
+    - L183 private fun depthOk(n: Element, depth: Int): Boolean
+    - L186 private fun elements(n: Element, tag: String): List<Element>
+- L199 class MindBox( val node: Element, val lines: List<String>, val x: Float, val y: Float, val w: Float, val h: Float, val side: Int, val parent: MindBox?…
+- L214 class MindMetrics( val lineHeight: Float, val padX: Float, val padY: Float, val gapX: Float, val gapY: Float, val maxTextWidth: Float )
+- L224 object MindLayout
+  - L227 fun wrap(text: String, max: Float, measure: (String) -> Float): List<String>
+  - L253 private class Item( val node: Element, val lines: List<String>, val w: Float, val h: Float, val kids: List<Item>, val total: Float, val hasChildren: B…
+  - L264 fun layout(map: MindMap, m: MindMetrics, measure: (String) -> Float): List<MindBox>
+  - L302 private fun stack(items: List<Item>, gap: Float): Float
+- L307 class MindStore(private val dir: File, private val ext: String = "", private val fallback: String = "")
+  - L308 private fun file(name: String)
+  - L311 fun list(): List<String>
+  - L317 fun exists(name: String): Boolean
+  - L319 fun read(name: String): String
+  - L321 fun write(name: String, xml: String)
+  - L329 fun create(wanted: String, xml: String): String
+  - L335 fun rename(old: String, wanted: String): String
+  - L342 fun delete(name: String)
+  - L346 private fun freeName(wanted: String): String
+  - L354 companion object
+    - L355 fun cleanName(raw: String, fallback: String = ""): String
 
 ## app/src/main/java/com/emrobinso/overlaycalc/MindTemplates.kt (76 baris)
 - L4 class MindTemplate(val id: String, val category: String, val title: String, val text: String, val video: Boolean = false)
@@ -805,8 +951,8 @@ Format: L<baris> deklarasi.
   - L145 private fun box(c: android.graphics.Canvas, b: MindBox, isSelected: Boolean)
   - L172 private companion object
 
-## app/src/main/java/com/emrobinso/overlaycalc/MindmapPanel.kt (677 baris)
-- L41 private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner
+## app/src/main/java/com/emrobinso/overlaycalc/MindmapPanel.kt (683 baris)
+- L41 internal class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner
   - L52 fun destroy()
 - L58 class MindmapPanel( private val ctx: Context, private val p: Palette, private val setWindowFocusable: (Boolean) -> Unit, private val minimize: () -> U…
   - L65 private companion object
@@ -836,31 +982,32 @@ Format: L<baris> deklarasi.
   - L368 private fun scrollBody(): LinearLayout
   - L377 private fun LinearLayout.addRow(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT)
   - L385 private fun renderMap()
-  - L417 private fun addNode()
-  - L428 private fun editNode()
-  - L439 private fun copyNode(withChildren: Boolean)
-  - L446 private fun copy(text: String, done: String)
-  - L455 private fun deleteNode()
-  - L469 private fun newMap()
-  - L479 private fun transfer(export: String?)
-  - L493 private fun renderGallery()
-  - L525 private fun renameMap(old: String)
-  - L537 private fun deleteMap(target: String)
-  - L552 private fun clipboard(): ClipboardManager
-  - L555 private fun renderPaste()
-  - L582 private fun favorites(): List<String>
-  - L585 private fun toggleFavorite(id: String)
-  - L593 private fun renderTemplates(box: LinearLayout)
-  - L643 private fun pasteInto(target: EditText)
-  - L663 private fun showDraft(message: TextView)
+  - L418 private fun addNode()
+  - L429 private fun editNode()
+  - L440 private fun copyNode(withChildren: Boolean)
+  - L447 private fun copyAll()
+  - L452 private fun copy(text: String, done: String)
+  - L461 private fun deleteNode()
+  - L475 private fun newMap()
+  - L485 private fun transfer(export: String?)
+  - L499 private fun renderGallery()
+  - L531 private fun renameMap(old: String)
+  - L543 private fun deleteMap(target: String)
+  - L558 private fun clipboard(): ClipboardManager
+  - L561 private fun renderPaste()
+  - L588 private fun favorites(): List<String>
+  - L591 private fun toggleFavorite(id: String)
+  - L599 private fun renderTemplates(box: LinearLayout)
+  - L649 private fun pasteInto(target: EditText)
+  - L669 private fun showDraft(message: TextView)
 
-## app/src/main/java/com/emrobinso/overlaycalc/MindmapTransferActivity.kt (95 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/MindmapTransferActivity.kt (104 baris)
 - L14 class MindmapTransferActivity : Activity()
   - L16 companion object
-  - L25 override fun onCreate(savedInstanceState: Bundle?)
-  - L42 override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?)
-  - L76 private fun displayName(uri: android.net.Uri): String?
-  - L84 private fun done(msg: String?)
+  - L28 override fun onCreate(savedInstanceState: Bundle?)
+  - L45 override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?)
+  - L85 private fun displayName(uri: android.net.Uri): String?
+  - L93 private fun done(msg: String?)
 
 ## app/src/main/java/com/emrobinso/overlaycalc/NotesImportActivity.kt (174 baris)
 - L15 class NotesImportActivity : Activity()
@@ -906,7 +1053,7 @@ Format: L<baris> deklarasi.
 - L8 class OverlayRoot(context: Context) : LinearLayout(context)
   - L11 override fun dispatchKeyEvent(event: KeyEvent): Boolean
 
-## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (996 baris)
+## app/src/main/java/com/emrobinso/overlaycalc/OverlayService.kt (1001 baris)
 - L39 class OverlayService : Service()
   - L41 companion object
   - L84 override fun onBind(intent: Intent?): IBinder?
@@ -942,18 +1089,18 @@ Format: L<baris> deklarasi.
   - L496 private fun round(color: Int, radius: Float): GradientDrawable
   - L503 private fun key(label: String, bg: Int, fg: Int, p: Palette): TextView
   - L522 private fun buildView()
-  - L800 private fun switchMode(to: Int)
-  - L809 private fun supportBar(p: Palette, active: Int): View
-  - L855 private fun barButton(label: String, fg: Int): TextView
-  - L867 private fun press(k: String)
-  - L893 private fun trailingNumber(): String
-  - L899 private fun digit(d: String)
-  - L909 private fun dot()
-  - L921 private fun operator(op: String)
-  - L932 private fun percent()
-  - L937 private fun negate()
-  - L951 private fun equalsKey()
-  - L977 private fun refresh()
+  - L805 private fun switchMode(to: Int)
+  - L814 private fun supportBar(p: Palette, active: Int): View
+  - L860 private fun barButton(label: String, fg: Int): TextView
+  - L872 private fun press(k: String)
+  - L898 private fun trailingNumber(): String
+  - L904 private fun digit(d: String)
+  - L914 private fun dot()
+  - L926 private fun operator(op: String)
+  - L937 private fun percent()
+  - L942 private fun negate()
+  - L956 private fun equalsKey()
+  - L982 private fun refresh()
 
 ## app/src/main/java/com/emrobinso/overlaycalc/Panel.kt (11 baris)
 - L6 interface Panel
@@ -1454,6 +1601,21 @@ Format: L<baris> deklarasi.
   - L55 fun storePersistsAndRejectsDuplicate()
   - L65 fun sessionChangesAfterFiveHours()
   - L79 fun pagination()
+
+## app/src/test/java/com/emrobinso/overlaycalc/DiagramTest.kt (181 baris)
+- L7 class DiagramTest
+  - L10 private fun boxes(d: Diagram, folded: Set<String> = emptySet())
+  - L13 private fun error(source: String): String
+  - L20 private fun overlap(a: BoxShape, b: BoxShape)
+  - L23 private fun noOverlap(list: List<BoxShape>)
+  - L30 fun jsonTreeAndFold()
+  - L40 fun yamlStructures()
+  - L67 fun dataErrors()
+  - L81 fun gitGraph()
+  - L110 fun gitErrors()
+  - L120 fun stateDiagram()
+  - L162 fun stateDirectionAndErrors()
+  - L171 fun samplesAndOutline()
 
 ## app/src/test/java/com/emrobinso/overlaycalc/KanbanTest.kt (131 baris)
 - L12 class KanbanTest
